@@ -3,7 +3,8 @@
  * fsrouter for Node 22 or later: a directory tree is the route table. One file, no dependencies.
  * The behavior is defined by spec/PROTOCOL.md; section numbers below refer to it.
  *
- * Run it (ROUTE_DIR, LISTEN_ADDR and COMMAND_TIMEOUT configure it), or import `serve`.
+ * Run it (ROUTE_DIR, LISTEN_ADDR, COMMAND_TIMEOUT, ALLOWED_HOSTS and STREAM_AFTER configure it), or
+ * import `serve`.
  */
 import { spawn } from 'node:child_process';
 import { closeSync, createReadStream, openSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -200,6 +201,36 @@ function environment(server, request, url, params) {
   };
 }
 
+/**
+ * §10.3. Collects a handler's output, or passes it on once it has written for `streamAfter` seconds.
+ * A slow reader slows the handler; one that leaves does not stop it.
+ */
+function collect(server, response, stdout) {
+  const chunks = [];
+  let due = false;
+  const out = { streaming: false, chunks };
+  const flush = () => {
+    if (!due || !chunks.length) return;
+    if (!out.streaming) {
+      out.streaming = true;
+      if (!response.destroyed) response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.on('drain', () => stdout.resume()).on('close', () => stdout.resume());
+    }
+    const data = Buffer.concat(chunks.splice(0));
+    if (!response.destroyed && !response.write(data)) stdout.pause();
+  };
+  const begin = () => {
+    due = true;
+    flush();
+  };
+  const timer = server.streamAfter === null ? null : setTimeout(begin, server.streamAfter * 1000);
+  stdout.on('data', (chunk) => {
+    chunks.push(chunk);
+    flush();
+  });
+  return Object.assign(out, { stop: () => clearTimeout(timer) });
+}
+
 function execute(server, request, response, url, path, params) {
   return new Promise((done) => {
     const started = performance.now();
@@ -221,8 +252,9 @@ function execute(server, request, response, url, path, params) {
       return failed(error);
     }
     server.children.add(child);
-    const out = { stdout: [], stderr: [] };
-    for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => out[name].push(chunk));
+    const out = collect(server, response, child.stdout);
+    const errors = [];
+    child.stderr.on('data', (chunk) => errors.push(chunk));
     // A handler may exit without reading its input.
     child.stdin.on('error', () => {});
     request.pipe(child.stdin);
@@ -235,17 +267,23 @@ function execute(server, request, response, url, path, params) {
     }, server.timeoutSeconds * 1000);
     child.on('error', (error) => {
       clearTimeout(timer);
+      out.stop();
       server.children.delete(child);
       failed(error);
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      out.stop();
       server.children.delete(child);
       if (child.pid === undefined) return;
-      const [stdout, stderr] = [Buffer.concat(out.stdout), Buffer.concat(out.stderr)];
+      const [stdout, stderr] = [Buffer.concat(out.chunks), Buffer.concat(errors)];
       if (stderr.length) server.log(`[${path}] ${stderr.toString().trimEnd()}`);
-      if (late) {
-        server.log(`timeout: ${path} after ${((performance.now() - started) / 1000).toFixed(1)}s`);
+      if (late) server.log(`timeout: ${path} after ${((performance.now() - started) / 1000).toFixed(1)}s`);
+      if (out.streaming) {
+        // Status 200 has gone out: only a connection that ends early can still say that it failed.
+        if (late || code !== 0) response.destroy();
+        else response.end();
+      } else if (late) {
         fail(request, response, 504, { error: 'handler_timeout', timeout_seconds: server.timeoutSeconds });
       } else {
         const status = code === 0 ? 200 : code === 1 ? 400 : 500;
@@ -303,7 +341,16 @@ function fallback(server, request, response, url, segments) {
   return send(request, response, 200, 'text/html; charset=utf-8', listing(path, url.pathname));
 }
 
+/** §10.2: whether the `Host` header names one of `allowed`; an entry without a port allows any. */
+export function hostAllowed(allowed, header) {
+  if (!allowed) return true;
+  const host = (header ?? '').toLowerCase();
+  return allowed.some((entry) => host === entry || host.replace(/:\d+$/, '') === entry);
+}
+
 async function answer(server, request, response) {
+  if (!hostAllowed(server.allowedHosts, request.headers.host))
+    return fail(request, response, 421, { error: 'misdirected_request' });
   // Not `new URL(request.url)` alone: it would resolve `..` before it can be refused.
   const [path] = request.url.split('?', 1);
   const segments = path.startsWith('/') ? segmentsOf(path) : null;
@@ -330,18 +377,52 @@ export function parseListen(text) {
   return { host: ipv6 ?? name, port: Number(port) };
 }
 
+/** The entries of ALLOWED_HOSTS, or null when it is not set. One that names nothing is a mistake, not "any". */
+export function parseHosts(text) {
+  if (text === undefined || text === null) return null;
+  const hosts = (Array.isArray(text) ? text : text.split(',')).map((host) => host.trim().toLowerCase()).filter(Boolean);
+  if (!hosts.length) throw new Error('invalid ALLOWED_HOSTS: it names no host');
+  return hosts;
+}
+
+/** STREAM_AFTER in seconds, or null when it is not set. */
+export function parseStreamAfter(text) {
+  if (text === undefined || text === null || text === '') return null;
+  const seconds = Number(text);
+  if (!(seconds >= 0 && seconds <= 86_400)) throw new Error(`invalid STREAM_AFTER: ${text}`);
+  return seconds;
+}
+
 /**
  * Serve `routeDir` and resolve once it is listening. Port 0 picks a free one, which `port` gives.
  * `close` is the graceful shutdown (§9). `log` takes each line that would go to stderr.
+ * `allowedHosts` (§10.2) and `streamAfter` (§10.3) are off unless given.
  */
-export async function serve({ routeDir = './routes', listen = '127.0.0.1:8080', timeoutSeconds = 30, log = toStderr } = {}) {
+export async function serve({
+  routeDir = './routes',
+  listen = '127.0.0.1:8080',
+  timeoutSeconds = 30,
+  allowedHosts,
+  streamAfter,
+  log = toStderr,
+} = {}) {
   const { host, port } = parseListen(listen);
   const directory = resolve(routeDir);
   const root = newNode();
   scan(root, directory, [], [], log);
   logRoutes(root, log);
   const http = createServer();
-  const server = { log, root, routeDir: directory, timeoutSeconds, host, port: () => http.address()?.port, children: new Set() };
+  const server = {
+    log,
+    root,
+    routeDir: directory,
+    timeoutSeconds,
+    allowedHosts: parseHosts(allowedHosts),
+    streamAfter: parseStreamAfter(streamAfter),
+    host,
+    port: () => http.address()?.port,
+    children: new Set(),
+  };
   http.on('request', async (request, response) => {
     const started = performance.now();
     response.on('close', () =>
@@ -375,7 +456,7 @@ export async function serve({ routeDir = './routes', listen = '127.0.0.1:8080', 
 }
 
 async function main() {
-  const { ROUTE_DIR, LISTEN_ADDR, COMMAND_TIMEOUT } = process.env;
+  const { ROUTE_DIR, LISTEN_ADDR, COMMAND_TIMEOUT, ALLOWED_HOSTS, STREAM_AFTER } = process.env;
   const listen = LISTEN_ADDR || '127.0.0.1:8080';
   const seconds = Number.parseInt(COMMAND_TIMEOUT, 10);
   try {
@@ -383,6 +464,8 @@ async function main() {
       routeDir: ROUTE_DIR || './routes',
       listen,
       timeoutSeconds: seconds > 0 ? seconds : 30,
+      allowedHosts: ALLOWED_HOSTS || undefined,
+      streamAfter: STREAM_AFTER,
     });
     toStderr(`listening on ${listen}`);
     toStderr(SINGLE_USER);
