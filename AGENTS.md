@@ -29,7 +29,7 @@ test them.
 - `README.md`: repository-level overview and run instructions
 - `tools/fsrouter-watch.py`: wrapper that provides automatic route reloads
 - `go/`, `python/`, `rust/`, `bash/`, `deno/`, `ruby/`, `perl/`, `lua/`,
-  `java/`, `groovy/`: language-specific implementations and docs
+  `java/`, `groovy/`, `node/`: language-specific implementations and docs
 
 ## Common commands
 

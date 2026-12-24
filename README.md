@@ -25,6 +25,7 @@ This repository contains a protocol/specification plus multiple implementations 
 ├── README.md
 ├── go/
 ├── java/
+├── node/
 ├── python/
 ├── ruby/
 ├── rust/
@@ -179,6 +180,19 @@ cd java && java FSRouter
 - Docs:
   - `java/README.md`
 
+### Node
+
+Located in `node/`. Node 22 or later, no dependencies.
+
+- Run:
+
+```bash
+cd node && node fsrouter.mjs
+```
+
+- Docs:
+  - `node/README.md`
+
 ### Rust
 
 Located in `rust/`.
@@ -281,6 +295,12 @@ FSROUTER_IMPL=groovy python3 spec/test-suite/run.py
 
 ```bash
 FSROUTER_IMPL=lua python3 spec/test-suite/run.py
+```
+
+### Test the Node implementation
+
+```bash
+FSROUTER_IMPL=node python3 spec/test-suite/run.py
 ```
 
 ### Test the Perl implementation
