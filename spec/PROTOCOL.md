@@ -277,6 +277,9 @@ uses the file's shebang line (`#!`) or binary format to determine the
 interpreter. The server MUST NOT wrap the invocation in `sh -c` or any other
 shell.
 
+No part of a request may reach a shell in any other way either: any web page the
+user visits can send a request to `127.0.0.1`.
+
 The single argument to the executable is... nothing. Handlers receive no
 command-line arguments from the server. All request data is conveyed through
 environment variables and stdin.
@@ -668,7 +671,8 @@ An implementation is conforming if it passes all of the following behavioral
 tests. Each test corresponds to an entry in `spec/test-suite/tests/`.
 
 The base compliance suite covers the required behavior in Sections 1–9 and
-does not currently test the optional capabilities in Section 10.
+does not currently test the optional capabilities in Section 10. Those of §10.4
+have a suite of their own: `spec/test-suite/run.py --mcp`.
 
 | # | Test | Requirement |
 |---|------|-------------|
@@ -701,3 +705,5 @@ does not currently test the optional capabilities in Section 10.
 | 27 | Implicit handler receives path parameters | §3.2, §6.2.2 |
 | 28 | Request paths stay inside the route directory | §4.1, §4.4 |
 | 29 | Startup and directory listings say who fsrouter is for | §1.1 |
+| 30 | No part of a request is run by a shell | §5.3.1 |
+| 31 | A handler that a signal ends gives 500 | §5.3.6 |

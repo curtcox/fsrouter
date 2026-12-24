@@ -22,6 +22,8 @@ PERL_DIR = REPO_ROOT / "perl"
 RUST_DIR = REPO_ROOT / "rust"
 PYTHON_DIR = REPO_ROOT / "python"
 RUBY_DIR = REPO_ROOT / "ruby"
+# Java encodes the environment of a handler in the character set of the locale.
+JVM_LOCALE = ["env", "LC_ALL=C.UTF-8"]
 
 
 class RunningServer:
@@ -150,7 +152,7 @@ class FsrouterComplianceTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            cls.command = ["groovy", str(cls.binary)]
+            cls.command = [*JVM_LOCALE, "groovy", str(cls.binary)]
             cls.command_cwd = GROOVY_DIR
         elif implementation == "lua":
             cls.binary = LUA_DIR / "fsrouter.lua"
@@ -204,7 +206,7 @@ class FsrouterComplianceTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            cls.command = ["java", "FSRouter"]
+            cls.command = [*JVM_LOCALE, "java", "FSRouter"]
             cls.command_cwd = JAVA_DIR
         elif implementation == "rust":
             cls.binary = RUST_DIR / "target" / "release" / binary_name
