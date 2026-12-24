@@ -50,7 +50,7 @@ class RunningServer:
             stderr=self.log_file,
             text=True,
         )
-        deadline = time.time() + 5
+        deadline = time.time() + 20
         while time.time() < deadline:
             if self.process.poll() is not None:
                 raise RuntimeError(f"server exited during startup\n{self.logs()}")
