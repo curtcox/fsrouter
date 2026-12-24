@@ -1,7 +1,8 @@
 # Proposals: Node, Windows and local apps
 
 These came out of building a small web app that runs on a person's own computer (Mac, Windows or
-Linux), needs nothing but Node, and runs commands for them. Proposals 1 and 2 are built.
+Linux), needs nothing but Node, and runs commands for them. Proposals 1 and 2 are built, and
+5 to 7 in `node/`.
 
 | # | Proposal | Kind | State |
 |---|---|---|---|
@@ -9,8 +10,8 @@ Linux), needs nothing but Node, and runs commands for them. Proposals 1 and 2 ar
 | 2 | A Node implementation | New implementation | Built: `node/` |
 | 3 | Say what is executable on Windows | Spec §5.1, §5.3.1 | Built in `node/` only |
 | 4 | A spelling for parameters that Windows allows | Spec §2 | Proposed |
-| 5 | Optionally check the `Host` header | Spec §6.1, optional | Proposed |
-| 6 | Optionally stream handler output | Spec §10, optional | Proposed |
+| 5 | Optionally check the `Host` header | Spec §10.2, optional | Built in `node/` only |
+| 6 | Optionally stream handler output | Spec §10.3, optional | Built in `node/` only |
 | 7 | Optionally listen on any free port | Spec §6.1.1 | Built in `node/` only |
 
 ## 1. Keep every path inside the route directory
@@ -50,6 +51,9 @@ a secret header, but static files and listings cannot, and a page can read those
 at 127.0.0.1. Proposed: an optional `ALLOWED_HOSTS`, such as `127.0.0.1:8080`; anything else gets 421
 Misdirected Request before routing. The default stays as it is.
 
+Built as §10.2. An entry without a port allows any port: the check is about the name, and a server on
+port 0 does not know its port in advance.
+
 Everything else can stay in handlers, as §11 says: an app that acts should check `HTTP_ORIGIN` and a token.
 
 ## 6. Optionally stream handler output
@@ -57,7 +61,10 @@ Everything else can stay in handlers, as §11 says: an app that acts should chec
 Output is collected until the handler ends (§11), so a page cannot show the progress of a long command.
 The exit code decides the status, which is why. Proposed: a handler that writes for longer than an optional
 `STREAM_AFTER` seconds gets status 200 and its output as it comes; a later failure ends the connection.
-The app that led to this did without, so it is the least urgent.
+The app that led to this did without.
+
+Built as §10.3, for an app that shows a long command's output while it runs. A handler that has written
+nothing yet keeps its ordinary status, and one whose client leaves runs to its end, as before.
 
 ## 7. Optionally listen on any free port
 

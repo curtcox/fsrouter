@@ -349,6 +349,10 @@ ROUTE_DIR=./routes LISTEN_ADDR=127.0.0.1:8080 COMMAND_TIMEOUT=30
 `127.0.0.1` or `[::1]` and change only the port. An address such as `:8080` or `0.0.0.0:8080` also
 accepts other computers, which is not what fsrouter is for; it says so when it starts.
 
+The protocol also defines two optional settings, which so far only the Node implementation supports:
+`ALLOWED_HOSTS` answers only requests addressed to the hosts it lists, and `STREAM_AFTER` passes on a
+long-running handler's output as it comes. See `spec/PROTOCOL.md` §10.2 and §10.3.
+
 The repository also includes `tools/fsrouter-watch.py`, a lightweight wrapper
 that provides automatic route reloads by restarting the chosen implementation
 when route-discovery-relevant files change.

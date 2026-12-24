@@ -1,6 +1,6 @@
 # fsrouter Protocol Specification
 
-**Version:** 2.2.0
+**Version:** 2.3.0
 
 This document defines the behavior of a conforming fsrouter implementation. It is
 the authoritative reference — when an implementation disagrees with this document,
@@ -351,6 +351,8 @@ These variables configure the server itself. They are read once at startup.
 | `ROUTE_DIR` | `./routes` | Path to the route directory tree |
 | `LISTEN_ADDR` | `127.0.0.1:8080` | Bind address in `host:port` or `:port` form |
 | `COMMAND_TIMEOUT` | `30` | Handler timeout in seconds |
+| `ALLOWED_HOSTS` | not set | Optional capability: see §10.2 |
+| `STREAM_AFTER` | not set | Optional capability: see §10.3 |
 
 #### 6.1.1. Listen address forms
 
@@ -573,6 +575,54 @@ running again. The important property is that no manual restart is required.
 Base conformance does not require automatic reloading. It is an optional,
 standardized capability.
 
+### 10.2. Allowed hosts
+
+Any web page the user visits can make their browser send requests to a server on
+their own computer, and can read the answers by pointing a name it owns at
+`127.0.0.1`. Those requests carry that name in their `Host` header, so checking
+the header tells them apart.
+
+An implementation MAY support `ALLOWED_HOSTS`: a comma-separated list of the
+hosts it answers for, each `host` or `host:port`, such as
+`127.0.0.1,localhost`. When it is set, the implementation MUST:
+
+1. Compare the request's `Host` header with each entry, ignoring letter case.
+   An entry without a port matches that host with any port. IPv6 literals are
+   written in brackets.
+2. Answer a request whose `Host` is missing or matches no entry with
+   **421 Misdirected Request**, before routing, for handlers, static files and
+   listings alike:
+
+   ```json
+   {"error": "misdirected_request"}
+   ```
+
+3. Refuse to start when the list names no host.
+
+When it is not set, every `Host` is accepted. This check is no sign-in: it does
+not stop a page from sending a request it cannot read the answer to. A handler
+that changes something should also check `HTTP_ORIGIN`, or a token of its own.
+
+### 10.3. Streamed handler output
+
+Handler output is normally collected until the handler ends, because the exit
+code decides the status (§5.3.6). So a page cannot show the progress of a long
+command. An implementation MAY support `STREAM_AFTER`: a number of seconds, `0`
+or more, after which it stops waiting. When it is set:
+
+1. A handler that ends sooner, or has written nothing to stdout by the time it
+   ends, is answered exactly as without `STREAM_AFTER`.
+2. Otherwise, once that time has passed **and** the handler has written to
+   stdout, the server sends status `200` and what was written so far, then the
+   rest as it comes. The `Content-Type` is as in §5.3.4.
+3. If the handler then exits with a non-zero code or exceeds `COMMAND_TIMEOUT`,
+   the server MUST end the connection without completing the response, so that
+   the client sees an error rather than a complete answer. Stderr is only logged.
+4. A client that disconnects does not stop the handler, streamed or not.
+
+A handler that needs to report how a long command ended should write that as its
+last output and exit with code 0.
+
 ---
 
 ## 11. Non-Requirements
@@ -580,7 +630,8 @@ standardized capability.
 The following are explicitly out of scope for a conforming implementation:
 
 - **HTTPS / TLS termination.** Requests never leave the computer (§1.1).
-- **WebSocket or streaming responses.** Handler output is buffered.
+- **WebSocket or streaming responses.** Handler output is buffered, unless the
+  optional §10.3 is supported and turned on.
 - **Request body size limits.** Handlers are responsible for their own input
   validation.
 - **Authentication, authorization, CORS, rate limiting, or any middleware.**
