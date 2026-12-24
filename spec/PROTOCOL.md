@@ -321,6 +321,8 @@ handlers to write structured error output to stderr as a fallback.
 | 1         | 400 Bad Request     |
 | 2+        | 500 Internal Server Error |
 
+A handler that a signal ends, such as one that crashes, gives 500 as well.
+
 #### 5.3.7. Timeout
 
 The server enforces a per-handler execution timeout configured by the

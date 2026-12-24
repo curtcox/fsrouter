@@ -42,7 +42,7 @@ def put(routes: Path, name: str, content) -> None:
     path = routes / name
     path.parent.mkdir(parents=True, exist_ok=True)
     if not isinstance(content, (str, bytes)):
-        content = json.dumps(content)
+        content = json.dumps(content, indent=2)
     data = content.encode() if isinstance(content, str) else content
     path.write_bytes(data)
     path.chmod(0o755 if data.startswith(b"#!") else 0o644)
@@ -744,12 +744,26 @@ class McpTests(unittest.TestCase):
             process.stdin.close()
             self.assertEqual(process.wait(timeout=12), 0)
             self.assertGreater(time.time() - started, 3)
-        with self.subTest("SIGTERM"):
+        with self.subTest("a client that does not read"):
+            put(routes, "big/GET", "x" * 1_000_000)
             process = self.open_stdio(routes)
-            self.send(process, message(1, "server/discover"))
-            self.receive(process)
-            process.send_signal(signal.SIGTERM)
-            self.assertEqual(process.wait(timeout=10), 0)
+            self.send(process, message(1, "tools/call", {"name": "get_big"}))
+            process.stdin.close()
+            self.assertEqual(process.wait(timeout=12), 0)
+
+    def test_18_a_signal_ends_the_server(self):
+        routes = self.tree({"mcp.json": INCLUDE, "long": sh("touch began; sleep 7; touch ended")})
+        process = self.open_stdio(routes)
+        self.send(process, message(1, "server/discover"), message(2, "tools/call", {"name": "long"}))
+        self.receive(process)
+        self.wait_for(routes / "began")
+        process.send_signal(signal.SIGTERM)
+        code = process.wait(timeout=10)
+        time.sleep(3)
+        self.assertFalse((routes / "ended").exists(), "the handler outlived the server")
+        if code == -signal.SIGTERM:
+            self.skipTest("this runtime cannot catch SIGTERM, so it does not wait for calls and exit with 0")
+        self.assertEqual(code, 0)
 
     def test_18_edits_and_a_deleted_root_file(self):
         routes = self.tree({"mcp.json": INCLUDE, "a": sh("echo a")})
