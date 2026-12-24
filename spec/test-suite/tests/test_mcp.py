@@ -369,8 +369,11 @@ class McpTests(unittest.TestCase):
         self.assertEqual((is_error, status, json.loads(text)["error"]), (True, 502, "exec_failed"))
 
     def test_10_a_timeout(self):
-        server = self.start({"mcp.json": INCLUDE, "slow": sh("sleep 3")}, timeout_seconds=1)
+        # The shell's own child outlives it, and must not hold up the answer.
+        server = self.start({"mcp.json": INCLUDE, "slow": sh("sleep 20 & wait")}, timeout_seconds=1)
+        started = time.time()
         is_error, status, text = server.outcome("slow")
+        self.assertLess(time.time() - started, 5)
         self.assertEqual((is_error, status, json.loads(text)), (True, 504, {"error": "handler_timeout", "timeout_seconds": 1}))
 
     def test_10_static_handlers_and_output_that_is_not_text(self):

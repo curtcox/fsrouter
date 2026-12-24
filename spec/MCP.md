@@ -111,7 +111,8 @@ An entry is one of:
 
 `path`, `query` and `headers` are schemas with `"type": "object"`. Every schema
 is copied into a larger one (§4.1), so it MUST NOT contain `$ref` or
-`x-mcp-header`.
+`x-mcp-header`. This is a rule for whoever writes the file; the server does not
+need to look for them.
 
 Example, `routes/users/mcp.json`:
 
