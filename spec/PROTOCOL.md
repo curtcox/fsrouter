@@ -1,6 +1,6 @@
 # fsrouter Protocol Specification
 
-**Version:** 2.3.0
+**Version:** 2.4.0
 
 This document defines the behavior of a conforming fsrouter implementation. It is
 the authoritative reference — when an implementation disagrees with this document,
@@ -353,6 +353,7 @@ These variables configure the server itself. They are read once at startup.
 | `COMMAND_TIMEOUT` | `30` | Handler timeout in seconds |
 | `ALLOWED_HOSTS` | not set | Optional capability: see §10.2 |
 | `STREAM_AFTER` | not set | Optional capability: see §10.3 |
+| `MCP_STDIO` | not set | Optional capability: see §10.4 |
 
 #### 6.1.1. Listen address forms
 
@@ -623,6 +624,18 @@ or more, after which it stops waiting. When it is set:
 A handler that needs to report how a long command ended should write that as its
 last output and exit with code 0.
 
+### 10.4. MCP
+
+An implementation MAY let clients of the Model Context Protocol (MCP) call the
+same handlers that HTTP requests reach. An `mcp.json` file in the root of the
+route directory turns this on and decides whether handlers are MCP tools by
+default. An `mcp.json` in any directory describes the handlers in that directory.
+These files describe handlers and never add a route.
+
+An implementation that advertises this capability MUST follow `spec/MCP.md`,
+which defines the files, the tools and both transports, HTTP and stdio. Without
+an `mcp.json` in the root, nothing changes.
+
 ---
 
 ## 11. Non-Requirements
@@ -653,7 +666,7 @@ An implementation is conforming if it passes all of the following behavioral
 tests. Each test corresponds to an entry in `spec/test-suite/tests/`.
 
 The base compliance suite covers the required behavior in Sections 1–9 and
-does not currently test the optional capability in Section 10.
+does not currently test the optional capabilities in Section 10.
 
 | # | Test | Requirement |
 |---|------|-------------|

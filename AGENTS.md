@@ -35,6 +35,7 @@ test them.
 ## Repo map
 
 - `spec/PROTOCOL.md`: protocol and conformance contract
+- `spec/MCP.md`: optional MCP access to the same handlers (`PROTOCOL.md` §10.4)
 - `spec/test-suite/`: shared behavioral tests
 - `README.md`: repository-level overview and run instructions
 - `tools/fsrouter-watch.py`: wrapper that provides automatic route reloads
