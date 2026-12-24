@@ -264,6 +264,7 @@ cd ruby && ruby fsrouter.rb
 The authoritative behavior lives in:
 
 - `spec/PROTOCOL.md`
+- `spec/MCP.md`, for the optional MCP support
 
 The shared compliance suite lives in:
 
@@ -352,6 +353,10 @@ accepts other computers, which is not what fsrouter is for; it says so when it s
 The protocol also defines two optional settings, which so far only the Node implementation supports:
 `ALLOWED_HOSTS` answers only requests addressed to the hosts it lists, and `STREAM_AFTER` passes on a
 long-running handler's output as it comes. See `spec/PROTOCOL.md` §10.2 and §10.3.
+
+MCP support is also optional, and so far only in the Node implementation: an `mcp.json` file in the route
+directory makes the same handlers callable over the Model Context Protocol (MCP), so that an AI assistant
+can use them as tools. See `spec/MCP.md`, and `node/README.md` for how to try it.
 
 The repository also includes `tools/fsrouter-watch.py`, a lightweight wrapper
 that provides automatic route reloads by restarting the chosen implementation
