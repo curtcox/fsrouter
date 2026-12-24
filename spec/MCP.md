@@ -106,7 +106,7 @@ An entry is one of:
 | `headers` | JSON Schema of the request headers a call may set |
 | `body` | JSON Schema of the request body, `true` for any, or `false` for none |
 | `contentType` | The `CONTENT_TYPE` of a call that has a body |
-| `method` | Implicit handlers only: the one method that the tool uses |
+| `method` | Implicit handlers only: the one method that the tool uses, in uppercase |
 | `annotations` | MCP tool annotations, passed on as they are |
 
 `path`, `query` and `headers` are schemas with `"type": "object"`. Every schema
@@ -183,7 +183,8 @@ the pattern for an implicit handler.
 
 **Inputs.** `path` accepts a string for each parameter. `query` accepts any
 object. `headers` is not offered. `body` is `true` for `POST`, `PUT`, `PATCH`
-and implicit handlers, and `false` for other methods.
+and implicit handlers, and `false` for other methods. An implicit handler whose
+entry has a `method` is treated as a method file of that method.
 
 **Annotations.** None. The server cannot know that a `GET` file changes nothing,
 so it MUST NOT say so.
@@ -228,7 +229,9 @@ The server builds the tool's `inputSchema` as an object schema with
 | `body` | Unless `false` | When the entry supplies a schema, but not when it is `true` |
 | `method` | For an implicit handler whose entry has no `method` | Never |
 
-`method` is one of `GET`, `POST`, `PUT`, `PATCH` and `DELETE`. Its default is
+A `body` of `true` becomes a schema that accepts any value.
+
+The `method` argument is one of `GET`, `POST`, `PUT`, `PATCH` and `DELETE`. Its default is
 `POST` when the call has a `body`, and `GET` otherwise.
 
 For `users/:id/GET` with no entry, the `inputSchema` is:
@@ -290,6 +293,8 @@ handler is not run, and the result has `isError: true` and this text:
 {"error": "invalid_arguments", "message": "path.id is required"}
 ```
 
+There was no request, so this result has no `fsrouter/status` (§4.4).
+
 The server MAY check the arguments against the written schemas too. It does not
 have to, so a handler validates its input as it does for HTTP (PROTOCOL §11).
 
@@ -310,6 +315,10 @@ The result of `tools/call` has:
   | Valid UTF-8, or empty | `text` |
   | Otherwise, with an `image/*` or `audio/*` content type | `image` or `audio` |
   | Otherwise | `resource`, with the bytes as `blob` and `fsrouter:` followed by the request path as `uri` |
+
+  An item's `mimeType` is the content type. Handler output that is not UTF-8 is
+  not the JSON that PROTOCOL §5.3.4 labels it as, so there it is
+  `application/octet-stream`.
 
 - `isError`: `true` when the HTTP status would have been 400 or higher.
 - `_meta`: `{"fsrouter/status": <the HTTP status>}`, along with what MCP itself
@@ -395,6 +404,8 @@ The server implements MCP revision `2026-07-28`, with only the `tools` capabilit
   `version`.
 - `ttlMs` is `0` and `cacheScope` is `"private"`, so that clients ask again and
   see live changes. There are no change notifications.
+- `supportedVersions` lists `2026-07-28` and any earlier revision that the server
+  accepts (§6.1).
 - Calls run concurrently (PROTOCOL §8).
 - When a client cancels a call, the server SHOULD kill the handler.
 
@@ -439,7 +450,7 @@ An `mcp.json` in another directory is not an endpoint.
 
 - Each JSON-RPC request is answered with a single `application/json` object. The
   server does not need to support event streams.
-- As MCP requires, a request whose `Origin` header is present and names a host
+- As MCP requires, a `POST` whose `Origin` header is present and names a host
   that is not a loopback address (PROTOCOL §1.1) gets 403. This keeps web pages
   that the user visits from calling tools.
 - `ALLOWED_HOSTS` (PROTOCOL §10.2) applies here as everywhere.
