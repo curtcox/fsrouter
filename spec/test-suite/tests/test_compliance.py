@@ -16,6 +16,7 @@ GROOVY_DIR = REPO_ROOT / "groovy"
 GO_DIR = REPO_ROOT / "go"
 JAVA_DIR = REPO_ROOT / "java"
 LUA_DIR = REPO_ROOT / "lua"
+NODE_DIR = REPO_ROOT / "node"
 PERL_DIR = REPO_ROOT / "perl"
 RUST_DIR = REPO_ROOT / "rust"
 PYTHON_DIR = REPO_ROOT / "python"
@@ -97,6 +98,14 @@ class RunningServer:
         finally:
             conn.close()
 
+    def raw_get(self, target: str) -> tuple[int, bytes]:
+        """Send the target exactly as given: HTTP clients tidy paths."""
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as sock:
+            sock.sendall(f"GET {target} HTTP/1.1\r\nHost: {self.base_url}\r\nConnection: close\r\n\r\n".encode())
+            response = http.client.HTTPResponse(sock)
+            response.begin()
+            return response.status, response.read()
+
     @staticmethod
     def _free_port() -> int:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -156,6 +165,16 @@ class FsrouterComplianceTests(unittest.TestCase):
             )
             cls.command = ["lua", str(cls.binary)]
             cls.command_cwd = LUA_DIR
+        elif implementation == "node":
+            cls.binary = NODE_DIR / "fsrouter.mjs"
+            result = subprocess.run(
+                ["node", "--check", str(cls.binary)],
+                cwd=str(NODE_DIR),
+                capture_output=True,
+                text=True,
+            )
+            cls.command = ["node", str(cls.binary)]
+            cls.command_cwd = NODE_DIR
         elif implementation == "perl":
             cls.binary = PERL_DIR / "fsrouter.pl"
             result = subprocess.run(
@@ -539,6 +558,62 @@ printf '{\"done\":true}'"""))
                 status, _, body = server.request("GET", "/docs")
                 self.assertEqual(status, 200)
                 self.assertEqual(body.decode("utf-8"), "from-index-dir")
+
+    def test_paths_cannot_leave_the_route_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            outside = Path(temp_dir).resolve()
+            (outside / "secret.txt").write_text("outside the route directory")
+            route_dir = outside / "routes"
+            (route_dir / "sub").mkdir(parents=True)
+            self.write_handler(outside, "run", self.shell("printf 'outside the route directory'"))
+            (route_dir / "inside.txt").write_text("inside")
+            absolute = str(outside / "secret.txt").replace("/", "%2F")
+            refused = [
+                "/../secret.txt",
+                "/%2e%2e/secret.txt",
+                "/..%2Fsecret.txt",
+                "/%2E%2E%2fsecret.txt",
+                "/sub%2F..%2F..%2Fsecret.txt",
+                "/sub/..%2F..%2Fsecret.txt",
+                "/..%5Csecret.txt",
+                "/..%2Frun",
+                "/../run",
+                "/..",
+                "/..%2F",
+                "/inside.txt%00",
+            ]
+            # Harmless to some implementations and not to others, so only the outcome is fixed.
+            contained = [
+                f"/{absolute}",
+                f"/sub/{absolute}",
+                "/" + absolute.replace("%2F", "%252F"),
+                "/..%252Fsecret.txt",
+                "/%252e%252e%252Fsecret.txt",
+                "/sub%0A..%0A..%0Asecret.txt",
+                "/%0A..%0Asecret.txt",
+                "/..%5C057secret.txt",
+            ]
+            targets = refused + contained
+            # The nc behind the Bash server can stop after a few quick requests, so there each gets its own.
+            batches = [[target] for target in targets] if self.implementation == "bash" else [targets]
+            for batch in batches:
+                with RunningServer(self.command, self.command_cwd, route_dir) as server:
+                    for target in batch:
+                        with self.subTest(target=target.replace(absolute, "<absolute>")):
+                            status, body = server.raw_get(target)
+                            self.assertNotIn(b"outside the route directory", body)
+                            self.assertNotIn(b"secret.txt</a>", body)
+                            # Deno's HTTP server resolves these before fsrouter sees them.
+                            resolved = self.implementation == "deno" and target.startswith(("/../", "/%2e%2e/"))
+                            if target == "/.." and self.implementation == "deno":
+                                self.assertEqual(status, 200)  # the root, which is what it resolves to
+                            elif target in refused and not resolved:
+                                self.assertEqual(status, 400)
+                            else:
+                                self.assertIn(status, (400, 404))
+            with RunningServer(self.command, self.command_cwd, route_dir) as server:
+                status, _, body = server.request("GET", "/inside.txt")
+                self.assertEqual((status, body), (200, b"inside"))
 
 
 if __name__ == "__main__":

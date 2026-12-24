@@ -64,7 +64,8 @@ function normalizeRequestPath(path: string): string[] {
       continue;
     }
     const decoded = decodeURIComponent(segment);
-    if (decoded === "..") {
+    // An encoded separator can hide a ".." inside one segment.
+    if (decoded.includes("\0") || decoded.split(/[\\/]/).includes("..")) {
       throw new Error("invalid path");
     }
     segs.push(decoded);
@@ -410,6 +411,9 @@ async function serveFilesystem(
   listenAddr: string,
   remoteAddr: Deno.NetAddr | null,
 ): Promise<Response> {
+  if (segs.some((seg) => seg.includes("/"))) {
+    return jsonResponse(404, { error: "not_found", path: requestPath }, request.method);
+  }
   const fullPath = segs.length === 0 ? routeDir : [routeDir, ...segs].join("/");
   let info: Deno.FileInfo;
   try {

@@ -46,6 +46,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -163,6 +164,29 @@ func splitSegments(p string) []string {
 	return strings.Split(p, "/")
 }
 
+// requestSegments splits a path that is still percent-encoded and decodes each
+// segment. It reports false for a path to refuse: an encoded separator can hide
+// a ".." inside one segment.
+func requestSegments(escaped string) ([]string, bool) {
+	var segs []string
+	for _, raw := range strings.Split(escaped, "/") {
+		if raw == "" {
+			continue
+		}
+		seg, err := url.PathUnescape(raw)
+		if err != nil || strings.Contains(seg, "\x00") {
+			return nil, false
+		}
+		for _, part := range strings.Split(strings.ReplaceAll(seg, `\`, "/"), "/") {
+			if part == ".." {
+				return nil, false
+			}
+		}
+		segs = append(segs, seg)
+	}
+	return segs, true
+}
+
 // printRoutes logs the discovered route table at startup.
 func printRoutes(n *node, prefix string) {
 	for method, path := range n.handlers {
@@ -215,7 +239,12 @@ type server struct {
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	segs := splitSegments(r.URL.Path)
+	segs, ok := requestSegments(r.URL.EscapedPath())
+	if !ok {
+		writeJSON(w, 400, `{"error":"invalid_path","path":%q}`, r.URL.Path)
+		log.Printf("%s %s → 400 (%v)", r.Method, r.URL.Path, time.Since(start))
+		return
+	}
 
 	nd, params := s.root.match(segs)
 	if nd == nil || (len(nd.handlers) == 0 && nd.implicitHandler == "") {
@@ -245,6 +274,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) serveFilesystem(w http.ResponseWriter, r *http.Request, segs []string) int {
+	for _, seg := range segs {
+		if strings.Contains(seg, "/") { // never a name
+			writeJSON(w, 404, `{"error":"not_found","path":%q}`, r.URL.Path)
+			return 404
+		}
+	}
 	parts := make([]string, 0, len(segs)+1)
 	parts = append(parts, s.routeDir)
 	parts = append(parts, segs...)

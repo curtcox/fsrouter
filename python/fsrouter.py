@@ -11,6 +11,7 @@ import time
 import urllib.parse
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from pathlib import Path
 from typing import Optional
 
@@ -40,6 +41,12 @@ class Node:
 
 
 class FsrouterServer(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        # HTTPServer also looks up the name of its own address, which nothing here uses and which can take
+        # longer than a client waits.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     daemon_threads = True
 
     def __init__(self, server_address: tuple[str, int], handler_class, root: Node, timeout_seconds: int, listen_addr: str, route_dir_abs: Path):
@@ -126,6 +133,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.execute_handler(handler_path, params)
 
     def serve_filesystem_fallback(self, segs: list[str], request_path: str) -> int:
+        if any("/" in seg for seg in segs):  # never a name; joining an absolute one would leave the route directory
+            self.write_json(404, {"error": "not_found", "path": request_path})
+            return 404
         fallback = self.server.route_dir_abs.joinpath(*segs) if segs else self.server.route_dir_abs
         if fallback.is_file():
             return self.serve_fallback_file(fallback)
@@ -275,7 +285,8 @@ def normalize_request_path(path: str) -> list[str]:
         if not segment:
             continue
         decoded = urllib.parse.unquote(segment)
-        if decoded == "..":
+        # An encoded separator can hide a ".." inside one segment.
+        if "\0" in decoded or ".." in decoded.replace("\\", "/").split("/"):
             raise ValueError("invalid path")
         segs.append(decoded)
     return segs

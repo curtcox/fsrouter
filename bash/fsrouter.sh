@@ -53,6 +53,7 @@ json_string() {
 
 url_decode() {
   local value="${1//+/ }"
+  value="${value//\\/\\\\}"
   printf '%b' "${value//%/\\x}"
 }
 
@@ -72,8 +73,11 @@ normalize_request_path() {
   local out=()
   for part in "${raw_parts[@]}"; do
     [[ -z "$part" ]] && continue
+    # Bash drops null bytes, and segments are passed on one to a line.
+    [[ "$part" == *%00* || "$part" == *%0[aA]* ]] && return 1
     part=$(url_decode "$part")
-    if [[ "$part" == ".." ]]; then
+    # An encoded separator can hide a ".." inside one segment.
+    if [[ "/${part//\\//}/" == */../* ]]; then
       return 1
     fi
     out+=("$part")
@@ -574,6 +578,11 @@ serve_filesystem_fallback() {
   local seg
   if [[ -n "$normalized" ]]; then
     while IFS= read -r seg; do
+      if [[ "$seg" == */* ]]; then
+        write_json_response_file "$response_file" "$method" 404 "{\"error\":\"not_found\",\"path\":\"$(json_escape "$request_path")\"}"
+        printf '404'
+        return
+      fi
       [[ -n "$seg" ]] && fallback="$fallback/$seg"
     done <<< "$normalized"
   fi
@@ -674,8 +683,10 @@ handle_request() {
   response_tmp=$(mktemp)
   local status='500'
   local normalized_segs
-  normalized_segs=$(normalize_request_path "$request_path") || true
-  if ! match_route "$request_path"; then
+  if ! normalized_segs=$(normalize_request_path "$request_path"); then
+    status='400'
+    write_json_response_file "$response_tmp" "$request_method" 400 "{\"error\":\"invalid_path\",\"path\":\"$(json_escape "$request_path")\"}"
+  elif ! match_route "$request_path"; then
     status=$(serve_filesystem_fallback "$response_tmp" "$request_method" "$request_path" "$normalized_segs" "$request_body_file" "$request_target" "$query_string" "$content_type" "$content_length" "$peer" "$host_header" "$listen_addr" "$timeout_seconds")
   else
     local chosen_method="$request_method"

@@ -1,6 +1,6 @@
 # fsrouter Protocol Specification
 
-**Version:** 2.1.0
+**Version:** 2.1.1
 
 This document defines the behavior of a conforming fsrouter implementation. It is
 the authoritative reference — when an implementation disagrees with this document,
@@ -135,8 +135,14 @@ Before matching, the server normalizes the request path:
 
 1. Strip trailing slashes (except for the root path `/`).
 2. Collapse consecutive slashes (`//` → `/`).
-3. Decode percent-encoded characters per RFC 3986.
-4. Reject paths containing `..` segments with 400 Bad Request.
+3. Split the path on `/`, then decode percent-encoded characters per RFC 3986
+   in each segment, **exactly once**.
+4. Reject with 400 Bad Request a path that contains a null byte, or `..`
+   segments **after decoding**. A decoded `/` or `\` counts as a separator
+   here: `..%2Fsecret` is one segment that hides a `..`.
+
+A server whose HTTP library resolves literal `..` segments before the server
+sees them may route the resolved path instead of answering 400.
 
 ### 4.2. Segment matching
 
@@ -182,8 +188,10 @@ level, or the matched node has no handler files at all), the server attempts to
 serve the path directly from the filesystem before returning 404.
 
 1. Construct the candidate path by joining `ROUTE_DIR` with the normalized
-   path segments. Because `..` segments are already rejected (§4.1), the
-   result is guaranteed to remain within `ROUTE_DIR`.
+   path segments. A segment that contains a decoded `/` never names a file:
+   the answer is 404 Not Found. It must not be joined, because in many
+   languages joining an absolute path discards `ROUTE_DIR`. With `..` already
+   rejected (§4.1), the result remains within `ROUTE_DIR`, symlinks aside.
 2. **Regular file** — if the candidate path is a regular file:
    - If the file is not executable, serve it:
      - Status: `200 OK`

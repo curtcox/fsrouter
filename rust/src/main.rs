@@ -493,7 +493,8 @@ fn normalize_request_path(raw_path: &str) -> Result<Vec<String>, Response<Body>>
             }
         };
 
-        if decoded == ".." {
+        // An encoded separator can hide a ".." inside one segment.
+        if decoded.contains('\0') || decoded.split(['/', '\\']).any(|part| part == "..") {
             return Err(json_response(
                 StatusCode::BAD_REQUEST,
                 json!({"error":"invalid_path","path":raw_path}),
@@ -688,6 +689,10 @@ async fn serve_filesystem(
     raw_path: &str,
 ) -> Response<Body> {
     let route_dir = &state.route_dir;
+    // Never a name, and joining an absolute one would replace the route directory.
+    if segs.iter().any(|seg| seg.contains('/')) {
+        return json_response(StatusCode::NOT_FOUND, json!({"error":"not_found","path":raw_path}));
+    }
     let full_path: PathBuf = segs.iter().fold(route_dir.to_path_buf(), |acc, s| acc.join(s));
     match tokio::fs::metadata(&full_path).await {
         Err(_) => json_response(StatusCode::NOT_FOUND, json!({"error":"not_found","path":raw_path})),

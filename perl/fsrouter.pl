@@ -55,7 +55,8 @@ sub normalize_request_path {
     for my $segment (split m{/}, $path) {
         next if $segment eq '';
         my $decoded = uri_unescape($segment);
-        die "invalid_path\n" if $decoded eq '..';
+        # An encoded separator can hide a ".." inside one segment.
+        die "invalid_path\n" if $decoded =~ /\0/ || grep { $_ eq '..' } split m{[/\\]}, $decoded;
         push @segs, $decoded;
     }
     return \@segs;
@@ -499,6 +500,7 @@ sub find_directory_index {
 
 sub serve_filesystem_fallback {
     my ($client, $request, $segs, $abs_route_dir, $timeout_seconds, $listen_addr) = @_;
+    return write_json($client, $request->{method}, 404, { error => 'not_found', path => $request->{path} }) if grep { m{/} } @{$segs};
     my $fallback = File::Spec->catfile($abs_route_dir, @{$segs});
     $fallback = $abs_route_dir if !@{$segs};
     if (-d $fallback) {

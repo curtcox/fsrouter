@@ -111,7 +111,9 @@ local function normalize_request_path(path)
   local segs = {}
   for segment in trimmed:gmatch("[^/]+") do
     local decoded = percent_decode(segment)
-    if decoded == ".." then
+    -- An encoded separator can hide a ".." inside one segment.
+    local as_path = "/" .. decoded:gsub("\\", "/") .. "/"
+    if decoded:find("\0", 1, true) or as_path:find("/../", 1, true) then
       error("invalid_path")
     end
     segs[#segs + 1] = decoded
@@ -572,6 +574,9 @@ end
 local function serve_filesystem_fallback(client, request, segs, route_dir, timeout_seconds, listen_addr)
   local parts = { route_dir }
   for _, seg in ipairs(segs) do
+    if seg:find("/", 1, true) then
+      return write_json(client, request.method, 404, { error = "not_found", path = request.path })
+    end
     parts[#parts + 1] = seg
   end
   local fallback = table.concat(parts, "/")

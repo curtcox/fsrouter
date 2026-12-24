@@ -127,7 +127,7 @@ public class FSRouter {
             String rawPath = exchange.getRequestURI().getPath();
             int status;
             try {
-                List<String> segs = normalizeRequestPath(rawPath);
+                List<String> segs = normalizeRequestPath(exchange.getRequestURI().getRawPath()); // rawPath is already decoded
                 MatchResult match = root.match(segs);
                 if (match.node() == null || (match.node().handlers.isEmpty() && match.node().implicitHandler == null)) {
                     status = serveFilesystem(exchange, method, routeDir, segs, rawPath, timeoutSeconds, listenAddr);
@@ -164,6 +164,9 @@ public class FSRouter {
     private static int serveFilesystem(HttpExchange exchange, String method, Path routeDir, List<String> segs, String rawPath, int timeoutSeconds, String listenAddr) throws IOException {
         Path fallback = routeDir;
         for (String seg : segs) {
+            if (seg.contains("/")) {
+                return writeJson(exchange, method, 404, jsonObject(Map.of("error", "not_found", "path", rawPath)));
+            }
             fallback = fallback.resolve(seg);
         }
         if (!Files.exists(fallback)) {
@@ -385,7 +388,7 @@ public class FSRouter {
                 continue;
             }
             String decoded = URLDecoder.decode(segment, StandardCharsets.UTF_8);
-            if (decoded.equals("..")) {
+            if (decoded.indexOf('\0') >= 0 || List.of(decoded.split("[/\\\\]")).contains("..")) { // an encoded separator can hide a ".."
                 throw new IllegalArgumentException("invalid path");
             }
             segs.add(decoded);

@@ -43,8 +43,9 @@ def normalize_request_path(path)
   segs = []
   trimmed.split('/').each do |segment|
     next if segment.empty?
-    decoded = URI::DEFAULT_PARSER.unescape(segment)
-    raise ArgumentError, 'invalid path' if decoded == '..'
+    decoded = URI::DEFAULT_PARSER.unescape(segment).dup.force_encoding(Encoding::UTF_8)
+    # An encoded separator can hide a ".." inside one segment.
+    raise ArgumentError, 'invalid path' if decoded.include?("\0") || decoded.split(%r{[/\\]}).include?('..')
     segs << decoded
   end
   segs
@@ -295,6 +296,10 @@ rescue StandardError => e
 end
 
 def serve_filesystem_fallback(req, res, segs, route_dir_abs, server_config)
+  if segs.any? { |seg| seg.include?('/') }
+    json_response(res, req, 404, { error: 'not_found', path: req.path })
+    return 404
+  end
   fallback = File.join(route_dir_abs, *segs)
   if File.file?(fallback)
     return serve_fallback_file(req, res, server_config, fallback)
@@ -374,7 +379,7 @@ def process_request(req, res, root, server_config)
   status = 500
 
   begin
-    segs = normalize_request_path(req.path)
+    segs = normalize_request_path(req.request_uri.path) # req.path is already decoded
     node, params = root.match(segs)
     if node.nil? || (node.handlers.empty? && node.implicit_handler.nil?)
       status = serve_filesystem_fallback(req, res, segs, server_config[:route_dir_abs], server_config)

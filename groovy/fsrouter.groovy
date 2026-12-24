@@ -106,7 +106,7 @@ List<String> normalizeRequestPath(String path) {
             continue
         }
         String decoded = URLDecoder.decode(segment, StandardCharsets.UTF_8)
-        if (decoded == '..') {
+        if (decoded.contains('\0') || decoded.split('[/\\\\]').contains('..')) { // an encoded separator can hide a ".."
             throw new IllegalArgumentException('invalid path')
         }
         segs << decoded
@@ -369,6 +369,9 @@ int writeExecResponse(HttpExchange exchange, String method, byte[] body, int exi
 int serveFilesystem(HttpExchange exchange, String method, Path routeDir, List<String> segs, String rawPath, int timeoutSeconds, String listenAddr) {
     Path fallback = routeDir
     for (String seg : segs) {
+        if (seg.contains('/')) {
+            return writeJson(exchange, method, 404, [error: 'not_found', path: rawPath])
+        }
         fallback = fallback.resolve(seg)
     }
     if (!Files.exists(fallback)) {
@@ -575,7 +578,7 @@ class RouterHandler implements HttpHandler {
         String rawPath = exchange.requestURI.path
         int status
         try {
-            List<String> segs = support.normalizeRequestPath(rawPath)
+            List<String> segs = support.normalizeRequestPath(exchange.requestURI.rawPath) // rawPath is already decoded
             Map match = root.match(segs)
             Node node = (Node) match.node
             Map<String, String> params = (Map<String, String>) (match.params ?: [:])
