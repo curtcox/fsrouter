@@ -1,5 +1,8 @@
 # fsrouter (Node)
 
+fsrouter is a single-user app that runs only on your own computer. See the
+[main README](../README.md).
+
 A single-file, dependency-free implementation of `fsrouter` for Node 22 or later. The authoritative
 protocol reference is `../spec/PROTOCOL.md`.
 
@@ -25,7 +28,8 @@ Port 0 picks a free port. `log` takes each line that would go to stderr.
 
 Windows has no execute bits, so a file that starts with `#!` is a handler there, run by the interpreter
 that line names. This is [proposed for the protocol](../docs/proposals/node-and-local-apps.md), and so
-far only the tests of an app that uses it have run on Windows. Names cannot contain `:` there, so parameter directories do not work.
+far only the tests of an app that uses it have run on Windows. Names cannot contain `:` there, so
+parameter directories do not work.
 
 ## Test
 

@@ -1,11 +1,11 @@
-# Proposals: security, Node, Windows and local apps
+# Proposals: Node, Windows and local apps
 
 These came out of building a small web app that runs on a person's own computer (Mac, Windows or
 Linux), needs nothing but Node, and runs commands for them. Proposals 1 and 2 are built.
 
 | # | Proposal | Kind | State |
 |---|---|---|---|
-| 1 | Keep every path inside the route directory | Security fix, spec §4.1, §4.4 | Built in all of them |
+| 1 | Keep every path inside the route directory | Fix, spec §4.1, §4.4 | Built in all of them |
 | 2 | A Node implementation | New implementation | Built: `node/` |
 | 3 | Say what is executable on Windows | Spec §5.1, §5.3.1 | Built in `node/` only |
 | 4 | A spelling for parameters that Windows allows | Spec §2 | Proposed |
@@ -15,16 +15,12 @@ Linux), needs nothing but Node, and runs commands for them. Proposals 1 and 2 ar
 
 ## 1. Keep every path inside the route directory
 
-All ten earlier implementations could be made to read files, run programs or list folders outside the
-route directory, by anyone who could reach the server. **Update any copy from before this change.**
+A URL should name a file in the route directory and nothing else. In all ten earlier implementations an
+encoded slash, a second round of decoding or an absolute path could name one outside it.
 
-There were three causes:
-
-- `..` was looked for before an encoded slash inside the segment was decoded, or not at all.
-- Java, Groovy and Ruby decoded the path twice.
-- Python, Rust, Java and Groovy joined an absolute path, which discards the route directory.
-
-§4.1 and §4.4 now rule these out, and the compliance suite sends such paths to every implementation.
+fsrouter has one user, on their own computer, who can open those files anyway, so this is about the
+mapping being exact rather than about protection. §4.1 and §4.4 now define it, and the compliance suite
+checks it.
 
 ## 2. A Node implementation
 

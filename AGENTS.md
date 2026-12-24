@@ -3,6 +3,16 @@
 This repository defines a filesystem-driven HTTP server protocol and maintains
 multiple implementations of the same behavior.
 
+## What fsrouter is for
+
+fsrouter is a single-user app that runs only on its user's own computer. It is a
+better interface to what that user can already do, and gives them nothing new.
+
+- Keep this clear in the docs, at startup and in the pages the server makes. It
+  matters more than hardening against things the user could do in a terminal.
+- Do not add sign-in, roles or advice for hosting it for others.
+- Defaults and examples listen on `127.0.0.1`.
+
 ## Source of truth
 
 - The authoritative behavior is the protocol spec in `spec/PROTOCOL.md`.

@@ -1,5 +1,8 @@
 # fsrouter
 
+fsrouter is a single-user app that runs only on your own computer. See the
+[main README](../README.md).
+
 A generic HTTP server whose routes, methods, and handlers are defined entirely by a directory tree. No routing config, no framework — your filesystem *is* your API.
 
 ## Quick start
@@ -235,11 +238,11 @@ All configuration is through environment variables:
 | Variable | Default | Description |
 |---|---|---|
 | `ROUTE_DIR` | `./routes` | Path to the route directory tree |
-| `LISTEN_ADDR` | `:8080` | Address and port to bind |
+| `LISTEN_ADDR` | `127.0.0.1:8080` | Address and port to bind |
 | `COMMAND_TIMEOUT` | `30` | Maximum handler execution time in seconds |
 
 ```bash
-ROUTE_DIR=/opt/myapp/routes LISTEN_ADDR=:3000 COMMAND_TIMEOUT=60 ./fsrouter
+ROUTE_DIR=/opt/myapp/routes LISTEN_ADDR=127.0.0.1:3000 COMMAND_TIMEOUT=60 ./fsrouter
 ```
 
 ## Practical patterns
@@ -339,6 +342,6 @@ The server shuts down gracefully on `SIGINT` or `SIGTERM`, waiting up to 5 secon
 ## Limitations
 
 - Routes are built once at startup. Adding or removing handler files requires a restart.
-- No built-in middleware (auth, CORS, rate limiting). Add these in a reverse proxy or by wrapping the `ServeHTTP` method.
+- No built-in middleware (auth, CORS, rate limiting). The only user is you, on your own computer.
 - No WebSocket or streaming support. Responses are buffered in memory before sending.
 - Handler stdout+stderr are held in memory. Handlers that produce very large output (hundreds of MB) should be fronted by a file-based approach instead.

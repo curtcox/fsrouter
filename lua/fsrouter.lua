@@ -530,6 +530,8 @@ local function list_dir_entries(path)
   return entries
 end
 
+local SINGLE_USER = "fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in."
+
 local function serve_dir_listing(client, method, dir_path, request_path)
   local entries = list_dir_entries(dir_path)
   local title = "Index of " .. (request_path or "/")
@@ -545,7 +547,7 @@ local function serve_dir_listing(client, method, dir_path, request_path)
       parts[#parts + 1] = '<li><a href="' .. name .. '">' .. name .. '</a></li>'
     end
   end
-  parts[#parts + 1] = "</ul></body></html>"
+  parts[#parts + 1] = "</ul><footer><p>" .. SINGLE_USER .. "</p></footer></body></html>"
   local body = table.concat(parts, "\n")
   send_response(client, method, 200, { ["Content-Type"] = "text/html; charset=utf-8" }, body)
   return 200
@@ -690,7 +692,7 @@ end
 
 local function main()
   local route_dir = env_or("ROUTE_DIR", "./routes")
-  local listen_addr = env_or("LISTEN_ADDR", ":8080")
+  local listen_addr = env_or("LISTEN_ADDR", "127.0.0.1:8080")
   local timeout_seconds = parse_timeout(env_or("COMMAND_TIMEOUT", "30"))
   local ok, root = pcall(build_tree, route_dir)
   if not ok then
@@ -705,6 +707,10 @@ local function main()
   local server = assert(socket.bind(host, port))
   server:settimeout(0.2)
   io.stderr:write(string.format("listening on %s (timeout %ds)\n", listen_addr, timeout_seconds))
+  io.stderr:write(SINGLE_USER .. "\n")
+  if not (listen_addr:find("^127%.") or listen_addr:find("^localhost:") or listen_addr:find("^%[::1%]:")) then
+    io.stderr:write("LISTEN_ADDR=" .. listen_addr .. " also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.\n")
+  end
   io.stderr:flush()
 
   local server_env = snapshot_env()

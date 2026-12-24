@@ -559,6 +559,18 @@ printf '{\"done\":true}'"""))
                 self.assertEqual(status, 200)
                 self.assertEqual(body.decode("utf-8"), "from-index-dir")
 
+    def test_says_it_is_for_one_person_on_their_own_computer(self):
+        notice = "fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in."
+        with self.make_routes() as temp_dir:
+            with RunningServer(self.command, self.command_cwd, Path(temp_dir)) as server:
+                _, _, body = server.request("GET", "/")
+                self.assertIn(notice, body.decode("utf-8"))
+                deadline = time.time() + 2
+                while notice not in server.logs() and time.time() < deadline:
+                    time.sleep(0.05)
+                self.assertIn(notice, server.logs())
+                self.assertNotIn("lets other computers in", server.logs())
+
     def test_paths_cannot_leave_the_route_directory(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             outside = Path(temp_dir).resolve()

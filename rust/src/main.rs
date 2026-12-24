@@ -66,10 +66,12 @@ struct AppState {
     route_dir: PathBuf,
 }
 
+const SINGLE_USER: &str = "fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.";
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let route_dir = env_or("ROUTE_DIR", "./routes");
-    let addr = env_or("LISTEN_ADDR", ":8080");
+    let addr = env_or("LISTEN_ADDR", "127.0.0.1:8080");
     let timeout_sec = env_or("COMMAND_TIMEOUT", "30")
         .parse::<u64>()
         .ok()
@@ -103,6 +105,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let listener = TcpListener::bind(&bind_addr).await?;
 
     eprintln!("listening on {} (timeout {}s)", addr, timeout_sec);
+    eprintln!("{SINGLE_USER}");
+    if !["127.", "localhost:", "[::1]:"].iter().any(|local| addr.starts_with(local)) {
+        eprintln!("LISTEN_ADDR={addr} also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.");
+    }
 
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(shutdown_signal())
@@ -768,7 +774,7 @@ async fn serve_dir_listing(dir_path: &Path, request_path: &str, suppress_body: b
             html.push_str(&format!(r#"<li><a href="{name}">{name}</a></li>"#));
         }
     }
-    html.push_str("</ul></body></html>");
+    html.push_str(&format!("</ul><footer><p>{SINGLE_USER}</p></footer></body></html>"));
 
     let body_bytes = html.into_bytes();
     let len = body_bytes.len();

@@ -1,5 +1,8 @@
 # fsrouter (Rust)
 
+fsrouter is a single-user app that runs only on your own computer. See the
+[main README](../README.md).
+
 This is a Rust implementation of `fsrouter`, the filesystem-driven HTTP server in this repository.
 
 It mirrors the behavior of the Go implementation in `../go`:
@@ -23,7 +26,7 @@ cargo build --release
 ## Run
 
 ```bash
-ROUTE_DIR=./routes LISTEN_ADDR=:8080 COMMAND_TIMEOUT=30 cargo run --release
+ROUTE_DIR=./routes LISTEN_ADDR=127.0.0.1:8080 COMMAND_TIMEOUT=30 cargo run --release
 ```
 
 ## Quick start

@@ -268,6 +268,9 @@ const run = (server, request, response, url, path, params = {}) => {
 const escape = (text) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.codePointAt(0)};`);
 
+const SINGLE_USER =
+  'fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.';
+
 function listing(directory, path) {
   const names = readdirSync(directory, { withFileTypes: true }).map((entry) => entry.name + (entry.isDirectory() ? '/' : ''));
   const base = path.endsWith('/') ? path : `${path}/`;
@@ -276,7 +279,7 @@ function listing(directory, path) {
     return `<li><a href="${escape(href)}">${escape(name)}</a></li>`;
   });
   const title = `Index of ${escape(path)}`;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title></head><body><h1>${title}</h1><ul>${items.join('')}</ul></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title></head><body><h1>${title}</h1><ul>${items.join('')}</ul><footer><p>${SINGLE_USER}</p></footer></body></html>`;
 }
 
 function indexOf(directory) {
@@ -331,7 +334,7 @@ export function parseListen(text) {
  * Serve `routeDir` and resolve once it is listening. Port 0 picks a free one, which `port` gives.
  * `close` is the graceful shutdown (§9). `log` takes each line that would go to stderr.
  */
-export async function serve({ routeDir = './routes', listen = ':8080', timeoutSeconds = 30, log = toStderr } = {}) {
+export async function serve({ routeDir = './routes', listen = '127.0.0.1:8080', timeoutSeconds = 30, log = toStderr } = {}) {
   const { host, port } = parseListen(listen);
   const directory = resolve(routeDir);
   const root = newNode();
@@ -373,7 +376,7 @@ export async function serve({ routeDir = './routes', listen = ':8080', timeoutSe
 
 async function main() {
   const { ROUTE_DIR, LISTEN_ADDR, COMMAND_TIMEOUT } = process.env;
-  const listen = LISTEN_ADDR || ':8080';
+  const listen = LISTEN_ADDR || '127.0.0.1:8080';
   const seconds = Number.parseInt(COMMAND_TIMEOUT, 10);
   try {
     const server = await serve({
@@ -382,6 +385,9 @@ async function main() {
       timeoutSeconds: seconds > 0 ? seconds : 30,
     });
     toStderr(`listening on ${listen}`);
+    toStderr(SINGLE_USER);
+    if (!/^(127\.|localhost:|\[::1\]:)/.test(listen))
+      toStderr(`LISTEN_ADDR=${listen} also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.`);
     for (const signal of ['SIGINT', 'SIGTERM'])
       process.once(signal, async () => {
         toStderr('shutting down');

@@ -329,6 +329,8 @@ rescue StandardError
   nil
 end
 
+SINGLE_USER = 'fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.'
+
 def serve_dir_listing(req, res, dir_path, request_path)
   begin
     entries = Dir.entries(dir_path).reject { |e| e == '.' || e == '..' }.sort
@@ -347,7 +349,7 @@ def serve_dir_listing(req, res, dir_path, request_path)
       lines << "<li><a href=\"#{name}\">#{name}</a></li>"
     end
   end
-  lines << '</ul></body></html>'
+  lines << "</ul><footer><p>#{SINGLE_USER}</p></footer></body></html>"
   body = lines.join("\n").encode('UTF-8')
   res.status = 200
   res['Content-Type'] = 'text/html; charset=utf-8'
@@ -450,7 +452,7 @@ class FsrouterServlet < WEBrick::HTTPServlet::AbstractServlet
 end
 
 route_dir = env_or('ROUTE_DIR', './routes')
-listen_addr = env_or('LISTEN_ADDR', ':8080')
+listen_addr = env_or('LISTEN_ADDR', '127.0.0.1:8080')
 timeout_seconds = Integer(env_or('COMMAND_TIMEOUT', '30'), exception: false) || 30
 timeout_seconds = 30 if timeout_seconds <= 0
 
@@ -480,5 +482,7 @@ trap('TERM') { server.shutdown }
 server.mount('/', FsrouterServlet, root, server_config)
 
 $stderr.puts("listening on #{listen_addr} (timeout #{timeout_seconds}s)")
+$stderr.puts(SINGLE_USER)
+$stderr.puts("LISTEN_ADDR=#{listen_addr} also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.") unless listen_addr.start_with?('127.', 'localhost:', '[::1]:')
 $stderr.flush
 server.start

@@ -15,6 +15,7 @@ from socketserver import TCPServer
 from pathlib import Path
 from typing import Optional
 
+SINGLE_USER = "fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in."
 HTTP_METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"}
 
 
@@ -235,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
                 lines.append(f"<li><a href=\"{name}/\">{name}/</a></li>")
             else:
                 lines.append(f"<li><a href=\"{name}\">{name}</a></li>")
-        lines.append("</ul></body></html>")
+        lines.append(f"</ul><footer><p>{SINGLE_USER}</p></footer></body></html>")
         body = "\n".join(lines).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -449,7 +450,7 @@ def parse_listen_addr(addr: str) -> tuple[str, int]:
 
 def main() -> int:
     route_dir = env_or("ROUTE_DIR", "./routes")
-    listen_addr = env_or("LISTEN_ADDR", ":8080")
+    listen_addr = env_or("LISTEN_ADDR", "127.0.0.1:8080")
     try:
         timeout_seconds = int(env_or("COMMAND_TIMEOUT", "30"))
     except ValueError:
@@ -478,7 +479,9 @@ def main() -> int:
 
     bound_host, bound_port = server.server_address[:2]
     display_addr = listen_addr if listen_addr else f"{bound_host}:{bound_port}"
-    sys.stderr.write(f"listening on {display_addr} (timeout {timeout_seconds}s)\n")
+    sys.stderr.write(f"listening on {display_addr} (timeout {timeout_seconds}s)\n{SINGLE_USER}\n")
+    if not listen_addr.startswith(("127.", "localhost:", "[::1]:")):
+        sys.stderr.write(f"LISTEN_ADDR={listen_addr} also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.\n")
     sys.stderr.flush()
 
     try:

@@ -34,7 +34,7 @@
 //
 // Environment variables for configuration:
 //   ROUTE_DIR        path to routes directory  (default: ./routes)
-//   LISTEN_ADDR      bind address              (default: :8080)
+//   LISTEN_ADDR      bind address              (default: 127.0.0.1:8080)
 //   COMMAND_TIMEOUT   handler timeout seconds   (default: 30)
 
 package main
@@ -313,6 +313,8 @@ func (s *server) serveFallbackFile(w http.ResponseWriter, r *http.Request, path 
 	return 200
 }
 
+const singleUser = "fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in."
+
 func (s *server) serveDirListing(w http.ResponseWriter, r *http.Request, dirPath string) int {
 	entries, err := os.ReadDir(dirPath)
 	if err != nil {
@@ -337,7 +339,7 @@ func (s *server) serveDirListing(w http.ResponseWriter, r *http.Request, dirPath
 			fmt.Fprintf(&sb, `<li><a href="%s">%s</a></li>`, name, name)
 		}
 	}
-	sb.WriteString("</ul></body></html>")
+	sb.WriteString("</ul><footer><p>" + singleUser + "</p></footer></body></html>")
 	body := sb.String()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -579,7 +581,7 @@ func envOr(key, fallback string) string {
 
 func main() {
 	routeDir := envOr("ROUTE_DIR", "./routes")
-	addr := envOr("LISTEN_ADDR", ":8080")
+	addr := envOr("LISTEN_ADDR", "127.0.0.1:8080")
 	timeoutSec, _ := strconv.Atoi(envOr("COMMAND_TIMEOUT", "30"))
 	if timeoutSec <= 0 {
 		timeoutSec = 30
@@ -616,6 +618,10 @@ func main() {
 	}()
 
 	log.Printf("listening on %s (timeout %ds)", addr, timeoutSec)
+	log.Print(singleUser)
+	if !strings.HasPrefix(addr, "127.") && !strings.HasPrefix(addr, "localhost:") && !strings.HasPrefix(addr, "[::1]:") {
+		log.Printf("LISTEN_ADDR=%s also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.", addr)
+	}
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		log.Fatal(err)
 	}

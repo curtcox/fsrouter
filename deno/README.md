@@ -1,5 +1,8 @@
 # fsrouter (Deno)
 
+fsrouter is a single-user app that runs only on your own computer. See the
+[main README](../README.md).
+
 This is a single-file, dependency-free Deno implementation of `fsrouter`.
 
 It supports the same protocol behaviors as the other implementations:

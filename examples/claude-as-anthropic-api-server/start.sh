@@ -398,7 +398,7 @@ cat << BANNER
 BANNER
 
 export ROUTE_DIR="$SCRIPT_DIR/routes"
-export LISTEN_ADDR=":${PORT}"
+export LISTEN_ADDR="127.0.0.1:${PORT}"
 export COMMAND_TIMEOUT="${COMMAND_TIMEOUT:-300}"
 
 exec python3 "$FSROUTER"

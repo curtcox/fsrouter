@@ -77,7 +77,7 @@ public class FSRouter {
 
     public static void main(String[] args) throws Exception {
         String routeDir = envOr("ROUTE_DIR", "./routes");
-        String listenAddr = envOr("LISTEN_ADDR", ":8080");
+        String listenAddr = envOr("LISTEN_ADDR", "127.0.0.1:8080");
         int timeoutSeconds = parseTimeout(envOr("COMMAND_TIMEOUT", "30"));
 
         Node root;
@@ -103,6 +103,10 @@ public class FSRouter {
             server.stop(0);
         }));
         System.err.printf("listening on %s (timeout %ds)%n", listenAddr, timeoutSeconds);
+        System.err.println(SINGLE_USER);
+        if (!listenAddr.startsWith("127.") && !listenAddr.startsWith("localhost:") && !listenAddr.startsWith("[::1]:")) {
+            System.err.println("LISTEN_ADDR=" + listenAddr + " also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.");
+        }
         System.err.flush();
         server.start();
     }
@@ -221,6 +225,8 @@ public class FSRouter {
         }
     }
 
+    private static final String SINGLE_USER = "fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.";
+
     private static int serveDirListing(HttpExchange exchange, String method, Path dirPath, String requestPath) throws IOException {
         List<Path> entries;
         try (var stream = Files.list(dirPath)) {
@@ -243,7 +249,7 @@ public class FSRouter {
                 sb.append("<li><a href=\"").append(name).append("\">").append(name).append("</a></li>");
             }
         }
-        sb.append("</ul></body></html>");
+        sb.append("</ul><footer><p>").append(SINGLE_USER).append("</p></footer></body></html>");
         byte[] body = sb.toString().getBytes(StandardCharsets.UTF_8);
         Headers headers = exchange.getResponseHeaders();
         headers.set("Content-Type", "text/html; charset=utf-8");

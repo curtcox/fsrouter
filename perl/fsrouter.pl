@@ -456,6 +456,9 @@ sub execute_handler {
     return $status;
 }
 
+my $SINGLE_USER;
+BEGIN { $SINGLE_USER = 'fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.'; }
+
 sub serve_dir_listing {
     my ($client, $method, $dir_path, $request_path) = @_;
     opendir(my $dh, $dir_path) or do {
@@ -474,7 +477,7 @@ sub serve_dir_listing {
             push @lines, '<li><a href="' . $name . '">' . $name . '</a></li>';
         }
     }
-    push @lines, '</ul></body></html>';
+    push @lines, '</ul><footer><p>' . $SINGLE_USER . '</p></footer></body></html>';
     my $body = join("\n", @lines);
     send_response($client, $method, 200, { 'Content-Type' => 'text/html; charset=utf-8' }, $body);
     return 200;
@@ -591,7 +594,7 @@ sub parse_listen_addr {
 
 sub main {
     my $route_dir = env_or('ROUTE_DIR', './routes');
-    my $listen_addr = env_or('LISTEN_ADDR', ':8080');
+    my $listen_addr = env_or('LISTEN_ADDR', '127.0.0.1:8080');
     my $timeout_seconds = parse_timeout(env_or('COMMAND_TIMEOUT', '30'));
 
     my ($root, $abs_route_dir);
@@ -620,7 +623,8 @@ sub main {
         exit 0;
     };
 
-    print STDERR "listening on $listen_addr (timeout ${timeout_seconds}s)\n";
+    print STDERR "listening on $listen_addr (timeout ${timeout_seconds}s)\n$SINGLE_USER\n";
+    print STDERR "LISTEN_ADDR=$listen_addr also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.\n" if $listen_addr !~ /^(127\.|localhost:|\[::1\]:)/;
     STDERR->flush();
 
     while (my $client = $server->accept()) {

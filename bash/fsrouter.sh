@@ -82,7 +82,8 @@ normalize_request_path() {
     fi
     out+=("$part")
   done
-  printf '%s\n' "${out[@]}"
+  # The root has no segments, and an empty array is an error under "set -u" in older versions of Bash.
+  (( ${#out[@]} == 0 )) || printf '%s\n' "${out[@]}"
 }
 
 join_by() {
@@ -529,6 +530,8 @@ serve_executable_fallback() {
   printf '%s' "$status"
 }
 
+SINGLE_USER='fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.'
+
 serve_dir_listing() {
   local response_file="$1"
   local method="$2"
@@ -550,7 +553,7 @@ serve_dir_listing() {
       printf '<li><a href="%s">%s</a></li>' "$name" "$name" >> "$body_file"
     fi
   done < <(ls -1 "$dir_path" 2>/dev/null | sort)
-  printf '</ul></body></html>' >> "$body_file"
+  printf '</ul><footer><p>%s</p></footer></body></html>' "$SINGLE_USER" >> "$body_file"
   local extra_headers
   extra_headers=$(mktemp)
   : > "$extra_headers"
@@ -759,7 +762,7 @@ cleanup() {
 main() {
   local route_dir listen_addr timeout_seconds
   route_dir=$(env_or 'ROUTE_DIR' './routes')
-  listen_addr=$(env_or 'LISTEN_ADDR' ':8080')
+  listen_addr=$(env_or 'LISTEN_ADDR' '127.0.0.1:8080')
   timeout_seconds=$(parse_timeout "$(env_or 'COMMAND_TIMEOUT' '30')")
   if ! build_route_table "$route_dir"; then
     printf 'failed to scan %s\n' "$route_dir" >&2
@@ -773,7 +776,11 @@ main() {
   SERVER_TMPDIR=$(mktemp -d)
   trap 'cleanup; exit 0' INT TERM
   trap 'cleanup' EXIT
-  printf 'listening on %s (timeout %ss)\n' "$listen_addr" "$timeout_seconds" >&2
+  printf 'listening on %s (timeout %ss)\n%s\n' "$listen_addr" "$timeout_seconds" "$SINGLE_USER" >&2
+  case "$listen_addr" in
+    127.*|localhost:*|'[::1]:'*) ;;
+    *) printf 'LISTEN_ADDR=%s also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.\n' "$listen_addr" >&2 ;;
+  esac
   local req_fifo="$SERVER_TMPDIR/request.fifo"
   local resp_fifo="$SERVER_TMPDIR/response.fifo"
   rm -f "$req_fifo" "$resp_fifo"

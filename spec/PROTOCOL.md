@@ -1,6 +1,6 @@
 # fsrouter Protocol Specification
 
-**Version:** 2.1.1
+**Version:** 2.2.0
 
 This document defines the behavior of a conforming fsrouter implementation. It is
 the authoritative reference — when an implementation disagrees with this document,
@@ -26,6 +26,22 @@ routing table, configuration file, or code-level route registration — the
 directory layout is the only routing mechanism.
 
 The rest of this document specifies exactly how each of those steps works.
+
+### 1.1. Intended use
+
+fsrouter is a **single-user app that runs only on its user's own computer**. It is
+an interface to what that user can already do: handlers run as the user who
+started the server, exactly as if run from a terminal. It has no sign-in because
+it has one user. Serving other people or other computers is not an intended use.
+
+So that this is clear to whoever runs it, an implementation MUST include this
+sentence at startup, on stderr, and in every directory listing (§4.4):
+
+    fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.
+
+When `LISTEN_ADDR` is not a loopback address (`127.*`, `localhost` or `[::1]`),
+it MUST also say at startup that other computers can connect and that fsrouter
+is not meant for that.
 
 ---
 
@@ -333,7 +349,7 @@ These variables configure the server itself. They are read once at startup.
 | Variable | Default | Description |
 |---|---|---|
 | `ROUTE_DIR` | `./routes` | Path to the route directory tree |
-| `LISTEN_ADDR` | `:8080` | Bind address in `host:port` or `:port` form |
+| `LISTEN_ADDR` | `127.0.0.1:8080` | Bind address in `host:port` or `:port` form |
 | `COMMAND_TIMEOUT` | `30` | Handler timeout in seconds |
 
 #### 6.1.1. Listen address forms
@@ -357,7 +373,8 @@ address for the chosen socket family. A server started with `:8080`,
 `0.0.0.0:8080`, or `[::]:8080` is intended to accept requests from beyond the
 local machine, subject to the operating system, firewall, and network policy.
 A server started with `127.0.0.1:8080` or `[::1]:8080` is intended to accept
-requests only from the local machine.
+requests only from the local machine. That is the intended use (§1.1) and the
+default.
 
 ### 6.2. Request variables
 
@@ -562,15 +579,15 @@ standardized capability.
 
 The following are explicitly out of scope for a conforming implementation:
 
-- **HTTPS / TLS termination.** Use a reverse proxy.
+- **HTTPS / TLS termination.** Requests never leave the computer (§1.1).
 - **WebSocket or streaming responses.** Handler output is buffered.
 - **Request body size limits.** Handlers are responsible for their own input
   validation.
 - **Authentication, authorization, CORS, rate limiting, or any middleware.**
-  These belong in a reverse proxy or in the handler scripts themselves.
+  The only user is the one who started the server (§1.1).
 - **CGI-style response headers.** The server does not parse handler stdout for
   headers, status codes, or Content-Type overrides. Handlers that need custom
-  response metadata should use a reverse proxy or application-level conventions.
+  response metadata should use application-level conventions.
 - **Response envelope wrapping.** The server does not modify handler output.
   If an application wants `{"status":"ok","data":...}` envelopes, the handlers
   produce them.
@@ -616,3 +633,5 @@ does not currently test the optional capability in Section 10.
 | 25 | Implicit handler runs with its parent directory as cwd | §3.2, §5.3.2 |
 | 26 | Implicit handler responds to any HTTP method | §4.3 |
 | 27 | Implicit handler receives path parameters | §3.2, §6.2.2 |
+| 28 | Request paths stay inside the route directory | §4.1, §4.4 |
+| 29 | Startup and directory listings say who fsrouter is for | §1.1 |

@@ -1,5 +1,8 @@
 # fsrouter (Lua)
 
+fsrouter is a single-user app that runs only on your own computer. See the
+[main README](../README.md).
+
 This is a single-file Lua implementation of `fsrouter`.
 
 It depends on:

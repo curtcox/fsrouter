@@ -1,5 +1,8 @@
 # fsrouter (Python)
 
+fsrouter is a single-user app that runs only on your own computer. See the
+[main README](../README.md).
+
 This is a dependency-free Python implementation of `fsrouter`.
 
 It mirrors the repository's other implementations:
@@ -17,7 +20,7 @@ The authoritative protocol reference is `../spec/PROTOCOL.md`.
 ## Run
 
 ```bash
-ROUTE_DIR=./routes LISTEN_ADDR=:8080 COMMAND_TIMEOUT=30 python3 fsrouter.py
+ROUTE_DIR=./routes LISTEN_ADDR=127.0.0.1:8080 COMMAND_TIMEOUT=30 python3 fsrouter.py
 ```
 
 ## Quick start

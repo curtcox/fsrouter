@@ -1,5 +1,8 @@
 # fsrouter (Java)
 
+fsrouter is a single-user app that runs only on your own computer. See the
+[main README](../README.md).
+
 This is a JDK-only Java implementation of `fsrouter`.
 
 It mirrors the repository's other implementations:
@@ -23,7 +26,7 @@ javac FSRouter.java
 ## Run
 
 ```bash
-ROUTE_DIR=./routes LISTEN_ADDR=:8080 COMMAND_TIMEOUT=30 java FSRouter
+ROUTE_DIR=./routes LISTEN_ADDR=127.0.0.1:8080 COMMAND_TIMEOUT=30 java FSRouter
 ```
 
 ## Quick start

@@ -428,6 +428,10 @@ Map findDirectoryIndex(Path dirPath) {
     }
 }
 
+String singleUser() {
+    'fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.'
+}
+
 int serveDirListing(HttpExchange exchange, String method, Path dirPath, String requestPath) {
     List<Path> entries
     try {
@@ -450,7 +454,7 @@ int serveDirListing(HttpExchange exchange, String method, Path dirPath, String r
             sb.append('<li><a href="').append(name).append('">').append(name).append('</a></li>')
         }
     }
-    sb.append('</ul></body></html>')
+    sb.append('</ul><footer><p>').append(singleUser()).append('</p></footer></body></html>')
     byte[] body = sb.toString().getBytes(StandardCharsets.UTF_8)
     Headers headers = exchange.responseHeaders
     headers.set('Content-Type', 'text/html; charset=utf-8')
@@ -629,7 +633,7 @@ ListenAddress parseListenAddr(String addr) {
 
 int main() {
     String routeDir = envOr('ROUTE_DIR', './routes')
-    String listenAddr = envOr('LISTEN_ADDR', ':8080')
+    String listenAddr = envOr('LISTEN_ADDR', '127.0.0.1:8080')
     int timeoutSeconds = parseTimeout(envOr('COMMAND_TIMEOUT', '30'))
 
     Node root
@@ -654,6 +658,10 @@ int main() {
         server.stop(0)
     }))
     System.err.printf('listening on %s (timeout %ds)%n', listenAddr, timeoutSeconds)
+    System.err.println(singleUser())
+    if (!['127.', 'localhost:', '[::1]:'].any { listenAddr.startsWith(it) }) {
+        System.err.println('LISTEN_ADDR=' + listenAddr + ' also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.')
+    }
     System.err.flush()
     server.start()
     new CountDownLatch(1).await()

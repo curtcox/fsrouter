@@ -1,5 +1,8 @@
 # fsrouter (Bash)
 
+fsrouter is a single-user app that runs only on your own computer. See the
+[main README](../README.md).
+
 This is a single-file Bash implementation of `fsrouter`.
 
 It supports the same core protocol behavior as the other implementations:

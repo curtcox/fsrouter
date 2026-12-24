@@ -11,9 +11,11 @@ import time
 import urllib.parse
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from pathlib import Path
 from typing import Optional
 
+SINGLE_USER = "fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in."
 HTTP_METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"}
 
 
@@ -40,6 +42,12 @@ class Node:
 
 
 class FsrouterServer(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        # HTTPServer also looks up the name of its own address, which nothing here uses and which can take
+        # longer than a client waits.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     daemon_threads = True
 
     def __init__(self, server_address: tuple[str, int], handler_class, root: Node, timeout_seconds: int, listen_addr: str, route_dir_abs: Path):
@@ -126,6 +134,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.execute_handler(handler_path, params)
 
     def serve_filesystem_fallback(self, segs: list[str], request_path: str) -> int:
+        if any("/" in seg for seg in segs):  # never a name; joining an absolute one would leave the route directory
+            self.write_json(404, {"error": "not_found", "path": request_path})
+            return 404
         fallback = self.server.route_dir_abs.joinpath(*segs) if segs else self.server.route_dir_abs
         if fallback.is_file():
             return self.serve_fallback_file(fallback)
@@ -225,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
                 lines.append(f"<li><a href=\"{name}/\">{name}/</a></li>")
             else:
                 lines.append(f"<li><a href=\"{name}\">{name}</a></li>")
-        lines.append("</ul></body></html>")
+        lines.append(f"</ul><footer><p>{SINGLE_USER}</p></footer></body></html>")
         body = "\n".join(lines).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -275,7 +286,8 @@ def normalize_request_path(path: str) -> list[str]:
         if not segment:
             continue
         decoded = urllib.parse.unquote(segment)
-        if decoded == "..":
+        # An encoded separator can hide a ".." inside one segment.
+        if "\0" in decoded or ".." in decoded.replace("\\", "/").split("/"):
             raise ValueError("invalid path")
         segs.append(decoded)
     return segs
@@ -438,7 +450,7 @@ def parse_listen_addr(addr: str) -> tuple[str, int]:
 
 def main() -> int:
     route_dir = env_or("ROUTE_DIR", "./routes")
-    listen_addr = env_or("LISTEN_ADDR", ":8080")
+    listen_addr = env_or("LISTEN_ADDR", "127.0.0.1:8080")
     try:
         timeout_seconds = int(env_or("COMMAND_TIMEOUT", "30"))
     except ValueError:
@@ -467,7 +479,9 @@ def main() -> int:
 
     bound_host, bound_port = server.server_address[:2]
     display_addr = listen_addr if listen_addr else f"{bound_host}:{bound_port}"
-    sys.stderr.write(f"listening on {display_addr} (timeout {timeout_seconds}s)\n")
+    sys.stderr.write(f"listening on {display_addr} (timeout {timeout_seconds}s)\n{SINGLE_USER}\n")
+    if not listen_addr.startswith(("127.", "localhost:", "[::1]:")):
+        sys.stderr.write(f"LISTEN_ADDR={listen_addr} also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.\n")
     sys.stderr.flush()
 
     try:

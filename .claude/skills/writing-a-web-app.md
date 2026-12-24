@@ -7,6 +7,14 @@ with any conforming fsrouter server implementation.
 
 ---
 
+## Who It Is For
+
+fsrouter is a single-user app that runs only on its user's own computer. Handlers
+run as that user, with no sign-in. Write apps for that one person: no accounts,
+no roles, no hosting for others. Listen on `127.0.0.1`.
+
+---
+
 ## Core Concept
 
 Your directory tree **is** your router. There is no routing config, no
@@ -366,7 +374,7 @@ routes/
 | Variable | Default | Purpose |
 |---|---|---|
 | `ROUTE_DIR` | `./routes` | Root of the route directory tree |
-| `LISTEN_ADDR` | `:8080` | Bind address (`host:port` or `:port`) |
+| `LISTEN_ADDR` | `127.0.0.1:8080` | Bind address (`host:port` or `:port`) |
 | `COMMAND_TIMEOUT` | `30` | Handler timeout in seconds |
 
 ---

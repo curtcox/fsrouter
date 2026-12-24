@@ -476,6 +476,8 @@ async function findDirectoryIndex(dirPath: string): Promise<{ kind: "static" | "
   return executableIndexes.length > 0 ? { kind: "exec", path: executableIndexes[0] } : null;
 }
 
+const SINGLE_USER = "fsrouter is a single-user app for your own computer. Everything here runs as you, with no sign-in.";
+
 async function serveDirListing(dirPath: string, requestPath: string, method: string): Promise<Response> {
   const entries: Array<{ name: string; isDir: boolean }> = [];
   try {
@@ -498,7 +500,7 @@ async function serveDirListing(dirPath: string, requestPath: string, method: str
       html += `<li><a href="${entry.name}">${entry.name}</a></li>`;
     }
   }
-  html += "</ul></body></html>";
+  html += `</ul><footer><p>${SINGLE_USER}</p></footer></body></html>`;
   const body = textEncoder.encode(html);
   const headers = new Headers();
   headers.set("content-type", "text/html; charset=utf-8");
@@ -563,7 +565,7 @@ async function handleRequest(request: Request, root: Node, timeoutSeconds: numbe
 
 async function main(): Promise<void> {
   const routeDir = envOr("ROUTE_DIR", "./routes");
-  const listenAddr = envOr("LISTEN_ADDR", ":8080");
+  const listenAddr = envOr("LISTEN_ADDR", "127.0.0.1:8080");
   const timeoutSeconds = parseTimeout(envOr("COMMAND_TIMEOUT", "30"));
 
   let root: Node;
@@ -587,6 +589,10 @@ async function main(): Promise<void> {
   Deno.addSignalListener("SIGTERM", shutdown);
 
   console.error(`listening on ${listenAddr} (timeout ${timeoutSeconds}s)`);
+  console.error(SINGLE_USER);
+  if (!["127.", "localhost:", "[::1]:"].some((local) => listenAddr.startsWith(local))) {
+    console.error(`LISTEN_ADDR=${listenAddr} also lets other computers in, which fsrouter is not meant for. Use 127.0.0.1.`);
+  }
   const absRouteDir = await Deno.realPath(routeDir).catch(() => routeDir);
   const server = Deno.serve({ hostname: bind.hostname, port: bind.port, signal: controller.signal }, (request: Request, info: Deno.ServeHandlerInfo<Deno.NetAddr>) => {
     const remoteAddr = info.remoteAddr?.transport === "tcp" ? info.remoteAddr : null;

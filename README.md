@@ -2,6 +2,10 @@
 
 `fsrouter` is a filesystem-driven HTTP server: your directory tree defines your API.
 
+**fsrouter is a single-user app that runs only on your own computer.** It gives you a better interface to
+what you can already do there: a handler runs as you, just as if you had typed its command in a terminal.
+There is no sign-in, because the only user is you. It is not a web server for other people to use.
+
 The core idea is a 1-to-1 correspondence between files and URLs. You create a
 file at a path, and it becomes reachable at the matching URL — no routing
 configuration, no DSL, no annotations. The filesystem *is* the router. If you
@@ -338,14 +342,12 @@ All implementations use the same core environment variables:
 Typical usage:
 
 ```bash
-ROUTE_DIR=./routes LISTEN_ADDR=:8080 COMMAND_TIMEOUT=30
+ROUTE_DIR=./routes LISTEN_ADDR=127.0.0.1:8080 COMMAND_TIMEOUT=30
 ```
 
-`LISTEN_ADDR` controls whether the server accepts only local requests or
-requests from beyond the local machine:
-
-- `127.0.0.1:8080` or `[::1]:8080` for local-only access
-- `:8080`, `0.0.0.0:8080`, or `[::]:8080` for access beyond the local machine
+`LISTEN_ADDR` defaults to `127.0.0.1:8080`, which only your own computer can reach. Keep it on
+`127.0.0.1` or `[::1]` and change only the port. An address such as `:8080` or `0.0.0.0:8080` also
+accepts other computers, which is not what fsrouter is for; it says so when it starts.
 
 The repository also includes `tools/fsrouter-watch.py`, a lightweight wrapper
 that provides automatic route reloads by restarting the chosen implementation
@@ -362,34 +364,17 @@ python3 python/fsrouter.py
 Replace that command with any implementation command from the sections above if
 you prefer a different runtime.
 
-### Local-only access, no hot reload
+### No hot reload
 
 ```bash
 ROUTE_DIR=./routes LISTEN_ADDR=127.0.0.1:8080 COMMAND_TIMEOUT=30 \
 python3 python/fsrouter.py
 ```
 
-### Access beyond the local machine, no hot reload
-
-```bash
-ROUTE_DIR=./routes LISTEN_ADDR=:8080 COMMAND_TIMEOUT=30 \
-python3 python/fsrouter.py
-```
-
-If you use a non-loopback bind, make sure your firewall and network policy allow
-the port you chose.
-
-### Local-only access, with hot reload
+### With hot reload
 
 ```bash
 ROUTE_DIR=./routes LISTEN_ADDR=127.0.0.1:8080 COMMAND_TIMEOUT=30 \
-python3 tools/fsrouter-watch.py -- python3 python/fsrouter.py
-```
-
-### Access beyond the local machine, with hot reload
-
-```bash
-ROUTE_DIR=./routes LISTEN_ADDR=:8080 COMMAND_TIMEOUT=30 \
 python3 tools/fsrouter-watch.py -- python3 python/fsrouter.py
 ```
 
