@@ -240,10 +240,50 @@ All configuration is through environment variables:
 | `ROUTE_DIR` | `./routes` | Path to the route directory tree |
 | `LISTEN_ADDR` | `127.0.0.1:8080` | Address and port to bind |
 | `COMMAND_TIMEOUT` | `30` | Maximum handler execution time in seconds |
+| `MCP_STDIO` | not set | `1` to speak MCP on stdin and stdout instead of listening (see [MCP](#mcp)) |
 
 ```bash
 ROUTE_DIR=/opt/myapp/routes LISTEN_ADDR=127.0.0.1:3000 COMMAND_TIMEOUT=60 ./fsrouter
 ```
+
+## MCP
+
+An `mcp.json` in the root of the route directory lets MCP clients, such as an AI assistant, call the same
+handlers as tools. They run as you, like everything here. The smallest file offers every handler:
+
+```json
+{"default": "include"}
+```
+
+With `"exclude"`, only the handlers that an `mcp.json` in their own directory lists are offered:
+
+```json
+{
+  "tools": {
+    "GET": {"name": "list_users", "description": "List the users, newest first."},
+    "DELETE": false
+  }
+}
+```
+
+[`../spec/MCP.md`](../spec/MCP.md) has every field. Edits count from the next request on, but new handlers
+need a restart. A mistake in a file stops the server from starting, and the log says where it is.
+
+A client connects in one of two ways:
+
+- **HTTP**: give it the URL `http://127.0.0.1:8080/mcp.json` while the server runs.
+- **stdio**: let it start the server itself. Many clients take a configuration like this:
+
+  ```json
+  {
+    "mcpServers": {
+      "my-app": {
+        "command": "/path/to/fsrouter/go/fsrouter",
+        "env": {"ROUTE_DIR": "/path/to/routes", "MCP_STDIO": "1"}
+      }
+    }
+  }
+  ```
 
 ## Practical patterns
 

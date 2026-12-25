@@ -86,6 +86,7 @@ From the repository root:
 
 ```bash
 FSROUTER_IMPL=node python3 spec/test-suite/run.py
+FSROUTER_IMPL=node python3 spec/test-suite/run.py --mcp
 ```
 
 ```bash

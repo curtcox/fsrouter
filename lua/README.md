@@ -5,7 +5,7 @@ fsrouter is a single-user app that runs only on your own computer. See the
 
 This is a single-file Lua implementation of `fsrouter`.
 
-It depends on:
+It needs Lua 5.3 or later, `perl`, and:
 
 - `LuaSocket`
 - `LuaSystem`
@@ -69,3 +69,42 @@ curl http://localhost:8080/hello
 - `ROUTE_DIR`
 - `LISTEN_ADDR`
 - `COMMAND_TIMEOUT`
+- `MCP_STDIO`: `1` speaks MCP on stdin and stdout instead of listening (see below)
+
+## MCP
+
+An `mcp.json` in the root of the route directory lets MCP clients, such as an AI assistant, call the same
+handlers as tools. They run as you, like everything here. The smallest file, `{"default": "include"}`,
+offers every handler. With `"exclude"`, only the handlers that an `mcp.json` in their own directory lists
+are offered. [`../spec/MCP.md`](../spec/MCP.md) has every field.
+
+A client connects in one of two ways:
+
+- **HTTP**: give it the URL `http://127.0.0.1:8080/mcp.json` while the server runs. This server
+  answers one HTTP request at a time.
+- **stdio**: let it start the server itself, with `MCP_STDIO=1`. Calls then run at the same time. Many
+  clients take a configuration like this:
+
+  ```json
+  {
+    "mcpServers": {
+      "my-app": {
+        "command": "lua",
+        "args": ["/path/to/fsrouter/lua/fsrouter.lua"],
+        "env": {"ROUTE_DIR": "/path/to/routes", "MCP_STDIO": "1"}
+      }
+    }
+  }
+  ```
+
+Lua cannot catch `SIGTERM`, so the server then ends with that signal instead of status 0, without waiting for
+running calls. MCP calls are killed with it. The end of the input is a clean shutdown.
+
+## Test
+
+From the repository root:
+
+```bash
+FSROUTER_IMPL=lua python3 spec/test-suite/run.py
+FSROUTER_IMPL=lua python3 spec/test-suite/run.py --mcp
+```

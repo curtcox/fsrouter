@@ -36,7 +36,7 @@ test them.
 
 - `spec/PROTOCOL.md`: protocol and conformance contract
 - `spec/MCP.md`: optional MCP access to the same handlers (`PROTOCOL.md` §10.4)
-- `spec/test-suite/`: shared behavioral tests
+- `spec/test-suite/`: shared behavioral tests, and those of MCP
 - `README.md`: repository-level overview and run instructions
 - `tools/fsrouter-watch.py`: wrapper that provides automatic route reloads
 - `go/`, `python/`, `rust/`, `bash/`, `deno/`, `ruby/`, `perl/`, `lua/`,
@@ -56,6 +56,13 @@ Run a specific implementation:
 FSROUTER_IMPL=python python3 spec/test-suite/run.py
 FSROUTER_IMPL=bash python3 spec/test-suite/run.py
 FSROUTER_IMPL=rust python3 spec/test-suite/run.py
+```
+
+Run the checks of the optional MCP support (`spec/MCP.md` §9), which every
+implementation has:
+
+```bash
+FSROUTER_IMPL=python python3 spec/test-suite/run.py --mcp
 ```
 
 Quick syntax check for the hot-reload wrapper:

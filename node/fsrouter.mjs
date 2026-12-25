@@ -1029,14 +1029,15 @@ export function serveStdio({
   };
   const ended = read().catch((error) => error.code === 'ERR_STREAM_PREMATURE_CLOSE' || log(`error: mcp: ${error.message}`));
   const closed = ended.then(async () => {
-    let deadline;
-    const late = new Promise((done) => {
-      deadline = setTimeout(done, SHUTDOWN_MS);
-    });
-    await Promise.race([Promise.all(calls), late]);
-    clearTimeout(deadline);
+    const atMost = async (milliseconds, work) => {
+      let timer;
+      await Promise.race([work, new Promise((done) => (timer = setTimeout(done, milliseconds)))]);
+      clearTimeout(timer);
+    };
+    await atMost(SHUTDOWN_MS, Promise.all(calls));
     for (const child of server.children) child.kill('SIGKILL');
-    await new Promise((done) => output.write('', done));
+    // Not for long: the client may have stopped reading.
+    await atMost(1000, new Promise((done) => output.write('', done)));
   });
   return {
     closed,

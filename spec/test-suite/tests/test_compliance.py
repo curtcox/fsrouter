@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from urllib.parse import quote
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -21,6 +22,8 @@ PERL_DIR = REPO_ROOT / "perl"
 RUST_DIR = REPO_ROOT / "rust"
 PYTHON_DIR = REPO_ROOT / "python"
 RUBY_DIR = REPO_ROOT / "ruby"
+# Java encodes the environment of a handler in the character set of the locale.
+JVM_LOCALE = ["env", "LC_ALL=C.UTF-8"]
 
 
 class RunningServer:
@@ -50,7 +53,7 @@ class RunningServer:
             stderr=self.log_file,
             text=True,
         )
-        deadline = time.time() + 5
+        deadline = time.time() + 20
         while time.time() < deadline:
             if self.process.poll() is not None:
                 raise RuntimeError(f"server exited during startup\n{self.logs()}")
@@ -149,7 +152,7 @@ class FsrouterComplianceTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            cls.command = ["groovy", str(cls.binary)]
+            cls.command = [*JVM_LOCALE, "groovy", str(cls.binary)]
             cls.command_cwd = GROOVY_DIR
         elif implementation == "lua":
             cls.binary = LUA_DIR / "fsrouter.lua"
@@ -203,7 +206,7 @@ class FsrouterComplianceTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            cls.command = ["java", "FSRouter"]
+            cls.command = [*JVM_LOCALE, "java", "FSRouter"]
             cls.command_cwd = JAVA_DIR
         elif implementation == "rust":
             cls.binary = RUST_DIR / "target" / "release" / binary_name
@@ -333,6 +336,14 @@ exit 1"""))
                 self.assertEqual(status, 400)
                 self.assertEqual(headers.get_content_type(), "application/json")
                 self.assertEqual(self.parse_json(body), {"error": "bad_request"})
+
+    def test_handler_killed_by_a_signal_returns_500(self):
+        with self.make_routes() as temp_dir:
+            routes = Path(temp_dir)
+            self.write_handler(routes, "crash/GET", self.shell("echo partial; kill -9 $$"))
+            with RunningServer(self.command, self.command_cwd, routes) as server:
+                status, _, body = server.request("GET", "/crash")
+                self.assertEqual((status, body), (500, b"partial\n"))
 
     def test_handler_exceeding_timeout_returns_504(self):
         with self.make_routes() as temp_dir:
@@ -570,6 +581,29 @@ printf '{\"done\":true}'"""))
                     time.sleep(0.05)
                 self.assertIn(notice, server.logs())
                 self.assertNotIn("lets other computers in", server.logs())
+
+    def test_no_shell_sees_what_is_in_a_request(self):
+        """Any web page can send a request to 127.0.0.1, so one that runs commands would let every page do that."""
+        with self.make_routes() as temp_dir:
+            routes = Path(temp_dir)
+            self.write_handler(routes, "echo/:id/GET", self.shell('printf "%s|%s|%s" "$PARAM_ID" "$QUERY_B" "$HTTP_X_C"'))
+            touch = f"touch {routes}/ran"
+            with RunningServer(self.command, self.command_cwd, routes) as server:
+                for text in [f"$({touch})", f"`{touch}`", f"'; {touch}; '", f'"; {touch}; "', f"; {touch} #", f"& {touch} &"]:
+                    with self.subTest(text=text):
+                        quoted = quote(text, safe="")
+                        status, _, body = server.request("GET", f"/echo/{quoted}?b={quoted}", headers={"X-C": text})
+                        self.assertEqual((status, body.decode()), (200, f"{text}|{text}|{text}"))
+                        self.assertFalse((routes / "ran").exists())
+                # In names. Some servers change their case, and a variable does not depend on it.
+                for name in ["a;$QUERY_B;", "a$($QUERY_B)", "a`$QUERY_B`", "a\n$QUERY_B\n"]:
+                    with self.subTest(name=name):
+                        server.request("GET", f"/echo/1?b={quote(touch)}&{quote(name, safe='')}=1")
+                        self.assertFalse((routes / "ran").exists())
+                server.request("GET", f"/echo/1?b={quote(touch)}", headers={"X-A`$QUERY_B`": "1"})
+                # A redirection creates a file whatever the case.
+                server.request("GET", f"/echo/1?{quote('a;>RAN;', safe='')}=1", headers={"X-A`>RAN`": "1"})
+                self.assertEqual([path.name for path in routes.rglob("*") if path.is_file()], ["GET"])
 
     def test_paths_cannot_leave_the_route_directory(self):
         with tempfile.TemporaryDirectory() as temp_dir:

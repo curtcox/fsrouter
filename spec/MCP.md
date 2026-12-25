@@ -111,7 +111,8 @@ An entry is one of:
 
 `path`, `query` and `headers` are schemas with `"type": "object"`. Every schema
 is copied into a larger one (§4.1), so it MUST NOT contain `$ref` or
-`x-mcp-header`.
+`x-mcp-header`. This is a rule for whoever writes the file; the server does not
+need to look for them.
 
 Example, `routes/users/mcp.json`:
 
@@ -303,6 +304,7 @@ anywhere else, the server MUST NOT run any handler, and the result has
 `isError: true`, status 404 and the text of PROTOCOL §7.1. This happens because
 literal segments win (PROTOCOL §4.2): with both `users/:id/DELETE` and
 `users/admin/DELETE`, calling the first with the id `admin` names the second.
+The MCP endpoint (§7.1) is not a route, so it plays no part in this.
 
 ### 4.4. Results
 
@@ -504,8 +506,10 @@ should be an absolute path. Many clients take a configuration like this one:
 ## 9. Checks
 
 The base compliance suite does not cover this capability. An implementation that
-advertises it should have a test for each of these, on both transports where the
-transport matters.
+advertises it should pass the suite for these checks, which covers both
+transports:
+
+    FSROUTER_IMPL=node python3 spec/test-suite/run.py --mcp
 
 | # | Check | Section |
 |---|---|---|

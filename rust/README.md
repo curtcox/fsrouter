@@ -52,3 +52,43 @@ curl http://localhost:8080/hello
 - `ROUTE_DIR`
 - `LISTEN_ADDR`
 - `COMMAND_TIMEOUT`
+- `MCP_STDIO`: `1` to speak MCP on stdin and stdout instead of listening (see below)
+
+## MCP
+
+An `mcp.json` in the root of the route directory lets MCP clients, such as an AI assistant, call the same
+handlers as tools. They run as you, like everything here. The smallest file offers every handler:
+
+```json
+{"default": "include"}
+```
+
+With `"exclude"`, only the handlers that an `mcp.json` in their own directory lists are offered:
+
+```json
+{
+  "tools": {
+    "GET": {"name": "list_users", "description": "List the users, newest first."},
+    "DELETE": false
+  }
+}
+```
+
+[`../spec/MCP.md`](../spec/MCP.md) has every field. Edits count from the next request on, but new handlers
+need a restart. A mistake in a file stops the server from starting, and the log says where it is.
+
+A client connects in one of two ways:
+
+- **HTTP**: give it the URL `http://127.0.0.1:8080/mcp.json` while the server runs.
+- **stdio**: let it start the server itself. Many clients take a configuration like this:
+
+  ```json
+  {
+    "mcpServers": {
+      "my-app": {
+        "command": "/path/to/fsrouter/rust/target/release/fsrouter",
+        "env": {"ROUTE_DIR": "/path/to/routes", "MCP_STDIO": "1"}
+      }
+    }
+  }
+  ```
